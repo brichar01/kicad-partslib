@@ -1,0 +1,52 @@
+# Dev stack: Postgres + Django (runserver with autoreload, source bind-mounted).
+#   podman compose up -d --build
+#   podman compose logs -f web
+#   podman compose down          (keep data)  |  podman compose down -v  (drop data)
+
+services:
+  db:
+    image: docker.io/library/postgres:17-alpine
+    container_name: partslib-db
+    environment:
+      POSTGRES_DB: partslib
+      POSTGRES_USER: partslib
+      POSTGRES_PASSWORD: partslib
+    ports:
+      # host-side access; drop this mapping if you only use the web service
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U partslib -d partslib"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: partslib-web
+    environment:
+      POSTGRES_DB: partslib
+      POSTGRES_USER: partslib
+      POSTGRES_PASSWORD: partslib
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_DEBUG: "1"
+      KICAD_LIBRARY: benri-projects
+      KICAD_SYMBOL_LIBRARY: /kicad-libs/libs/benri-projects/benri-projects.kicad_sym
+      KICAD_FOOTPRINT_LIBRARY: /kicad-libs/libs/benri-projects/benri-projects.pretty
+    volumes:
+      - ./:/app:z
+      # The KiCad symbol/footprint libraries used for validation.
+      - ../kicad-libs:/kicad-libs:ro,z
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "dev-entrypoint.sh"]
+
+volumes:
+  pgdata:

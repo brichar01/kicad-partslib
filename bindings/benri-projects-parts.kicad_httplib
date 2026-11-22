@@ -1,0 +1,15 @@
+{
+    "meta": {
+        "version": 1.0
+    },
+    "name": "Benri Projects Parts",
+    "description": "KiCad HTTP library served by kicad-partslib. Root URL uses the Podman host alias, so the file works from inside the kicad-dev container; a host-side KiCad needs http://localhost:8000/kicad-api instead.",
+    "source": {
+        "type": "REST_API",
+        "api_version": "v1",
+        "root_url": "http://host.containers.internal:8000/kicad-api",
+        "token": "",
+        "timeout_parts_seconds": 30,
+        "timeout_categories_seconds": 600
+    }
+}

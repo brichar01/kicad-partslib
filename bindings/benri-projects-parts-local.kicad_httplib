@@ -1,0 +1,15 @@
+{
+    "meta": {
+        "version": 1.0
+    },
+    "name": "Benri Projects Parts",
+    "description": "KiCad HTTP library served by kicad-partslib. Root URL uses localhost, for a KiCad running on the host; the kicad-dev container uses benri-projects-parts.kicad_httplib instead.",
+    "source": {
+        "type": "REST_API",
+        "api_version": "v1",
+        "root_url": "http://localhost:8000/kicad-api",
+        "token": "",
+        "timeout_parts_seconds": 30,
+        "timeout_categories_seconds": 600
+    }
+}
