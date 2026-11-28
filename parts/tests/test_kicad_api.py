@@ -5,12 +5,14 @@ from parts.tests.factories import (
     capacitor_payload,
     microcontroller_payload,
     payload,
+    regulator_payload,
 )
 from services import (
     capacitor_service,
     kicad_http_service,
     microcontroller_service,
     part_service,
+    regulator_service,
     resistor_service,
 )
 from services.payloads import Payload
@@ -24,17 +26,19 @@ class KiCadRootTests(TestCase):
 
 
 class KiCadCategoriesTests(TestCase):
-    def test_categories_are_the_four_libraries(self) -> None:
+    def test_categories_are_the_five_libraries(self) -> None:
         response = self.client.get("/kicad-api/v1/categories.json")
         self.assertEqual(response.status_code, 200)
         categories = response.json()
         self.assertEqual(
-            [category["id"] for category in categories], ["1", "2", "3", "4"]
+            [category["id"] for category in categories],
+            ["1", "2", "3", "4", "5"],
         )
         self.assertEqual(categories[0]["name"], "Resistors")
         self.assertEqual(categories[1]["name"], "Capacitors")
         self.assertEqual(categories[2]["name"], "Microcontrollers")
         self.assertEqual(categories[3]["name"], "Parts")
+        self.assertEqual(categories[4]["name"], "Regulators")
 
 
 class KiCadCategoryPartsTests(TestCase):
@@ -111,6 +115,48 @@ class KiCadPartCategoryTests(TestCase):
         response = self.client.get("/kicad-api/v1/parts/P-CONN.json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["fields"]["value"], {"value": "P-CONN"})
+
+
+class KiCadRegulatorCategoryTests(TestCase):
+    def setUp(self) -> None:
+        regulator_service.create_regulator(regulator_payload())
+
+    def test_lists_regulators(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/category/5.json")
+        self.assertEqual(response.status_code, 200)
+        parts = response.json()
+        self.assertEqual([part["id"] for part in parts], ["U-TLV62569DBVR"])
+
+    def test_regulator_fields(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/5.json").json()
+        fields = parts[0]["fields"]
+
+        self.assertEqual(fields["value"], {"value": "TLV62569DBVR"})
+        self.assertEqual(fields["reference"], {"value": "U"})
+        self.assertEqual(fields["topology"], {"value": "BUCK", "visible": "False"})
+        self.assertEqual(
+            fields["input_voltage_max_v"], {"value": "5.5", "visible": "False"}
+        )
+        self.assertEqual(
+            fields["output_current_max_a"], {"value": "2.0", "visible": "False"}
+        )
+        self.assertEqual(parts[0]["footprint_filters"], ["Package_TO_SOT_SMD:SOT-23-5"])
+
+    def test_regulator_is_not_a_generic_part(self) -> None:
+        part_service.create_part(Payload({"pn": "P-CONN"}))
+        parts = self.client.get("/kicad-api/v1/parts/category/4.json").json()
+        self.assertEqual([part["id"] for part in parts], ["P-CONN"])
+
+    def test_part_detail_lookup(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/U-TLV62569DBVR.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["fields"]["topology"]["value"], "BUCK")
+
+    def test_every_value_is_a_string(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/5.json").json()
+        for field in parts[0]["fields"].values():
+            for value in field.values():
+                self.assertIsInstance(value, str)
 
 
 class KiCadPartDetailTests(TestCase):

@@ -1,18 +1,17 @@
 # kicad-partslib
 
 Django and Postgres service that serves a KiCad HTTP symbol library (a
-"database library") from resistor, capacitor, microcontroller and generic part
-catalogues.
+"database library") from resistor, capacitor, microcontroller, regulator and
+generic part catalogues.
 KiCad polls the API for a category list, part summaries and part details; each
-part resolves back to the symbol in the local `benri-projects` library that
-gives it its body and pins.
+part resolves back to the symbol in the local `benri-projects` library.
 
 ## What KiCad sees
 
 | Endpoint | Payload |
 | --- | --- |
 | `GET /kicad-api/v1/` | `{"categories": "", "parts": ""}` — the keys KiCad validates |
-| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*) |
+| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*, `5` = *Regulators*) |
 | `GET /kicad-api/v1/parts/category/1.json` | One summary per part: `id`, `name`, `description`, `symbolIdStr`, `footprint_filters`, `fields` |
 | `GET /kicad-api/v1/parts/<pn>.json` | Full part detail, including `symbolIdStr` |
 | `GET /openapi.json` | OpenAPI 3.1 document for the catalogue and KiCad endpoints |
@@ -20,19 +19,15 @@ gives it its body and pins.
 Three payload rules matter:
 
 - **Every value is a string**, including ids, numbers and booleans.
-- **`symbolIdStr` belongs in the category summary, not only in the part
-  detail.** KiCad materialises its symbol cache from the category listing and
-  returns those cached symbols without ever asking for `parts/<pn>.json`, so a
-  summary without the source symbol id produces symbols that carry the part
-  fields but no body or pins.
+- **The category summary must carry `symbolIdStr`.** KiCad caches symbols from
+  that listing and does not ask for the detail endpoint for them.
 - **Category `4` (`Parts`) omits the `reference` field**, so KiCad keeps the
-  reference prefix of the source symbol (`J` for a connector, `U` for an IC);
-  the typed libraries set `R`, `C` or `U` themselves.
+  source symbol's prefix (`J` for a connector, `U` for an IC).
 
 ## Quick start
 
 ```sh
-just serve          # podman compose up -d, then register the libraries with local KiCad
+just serve
 ```
 
 or drive the stack directly:
@@ -76,6 +71,10 @@ not through KiCad's protocol:
 | `/microcontroller/list` | `GET` |
 | `/microcontroller/filter` | `POST` |
 | `/microcontroller/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
+| `/regulator/add` | `POST` — validate and create |
+| `/regulator/list` | `GET` |
+| `/regulator/filter` | `POST` |
+| `/regulator/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
 | `/part/add` | `POST` — create a part with only the shared fields |
 | `/part/list` | `GET` |
 | `/part/filter` | `POST` |
@@ -85,25 +84,23 @@ not through KiCad's protocol:
 The `part` endpoints operate on the fields shared by every part type (`pn`,
 `mfn`, `mfn_pn`, `value`, `datasheet`, `description`, `schematic`, `footprint`,
 `source`) and return a read-only `type` discriminator of `part`, `resistor`,
-`capacitor` or `microcontroller`. Category `4` of the KiCad library lists the
-parts whose type is `part`, so a part with no type-specific library still turns
-up in the Symbol Chooser. Creating a typed part goes through
-`/resistor/add`, `/capacitor/add` or `/microcontroller/add` so its child row is
-written too. `part` can still read, patch and delete a typed part, and
-`part/filter` accepts `"type"`.
+`capacitor`, `microcontroller` or `regulator`. Category `4` of the KiCad library
+lists the parts whose type is `part`, so a part with no type-specific library
+still turns up in the Symbol Chooser. Creating a typed part goes through
+`/resistor/add`, `/capacitor/add`, `/microcontroller/add` or `/regulator/add` so
+its child row is written too. `part` can still read, patch and delete a typed
+part, and `part/filter` accepts `"type"`.
 
-Payload field names match the model. For `/resistor/...`, `value` accepts
-strings such as `"10k"`, `"4.7k"` or `"0R"` and is stored in ohms.
-Capacitors use `capacitance_f`, which accepts strings such as `"100n"` or
-`"4.7u"` and is stored in farads; a raw `/part` payload takes a number for
-`value` because the base column has no unit of its own. A microcontroller
-carries `processor`, `processor_count`, `speed_mhz`, `program_memory_kb`,
-`ram_kb`, `uart_count`, `gpio_count`, `oscillator` and `package`, plus a
-`peripherals` array of `{"name": ..., "count": ...}` entries; ADC and DAC
-entries also require `precision_bits`. `schematic` and `footprint` are
-validated against the KiCad libraries named by `KICAD_SYMBOL_LIBRARY`,
-`KICAD_FOOTPRINT_LIBRARY` and `KICAD_LIBRARY`, so a part cannot reference a
-symbol that does not exist.
+For `/resistor/...`, `value` accepts strings such as `"10k"`, `"4.7k"` or
+`"0R"` and is stored in ohms. Capacitors use `capacitance_f`, which accepts
+strings such as `"100n"` or `"4.7u"` and is stored in farads; a raw `/part`
+payload takes a number for `value` because the base column has no unit of its
+own. `peripherals` entries for ADC and DAC also require `precision_bits`.
+Voltages are in volts, currents in amps, efficiency in percent and switching
+frequency in hertz. Field lists are in `/openapi.json`. `schematic` and
+`footprint` are validated against the KiCad libraries named by
+`KICAD_SYMBOL_LIBRARY`, `KICAD_FOOTPRINT_LIBRARY` and `KICAD_LIBRARY`, so a
+part cannot reference a symbol that does not exist.
 
 ## Client CLI
 
@@ -112,7 +109,7 @@ standard way for an agent to add parts: each command sends one REST request and
 prints JSON, so it can be driven from a shell or codemode's `bash` tool.
 
 ```sh
-cd cli && ./install.sh          # symlink partslib into ~/.local/bin
+cd cli && ./install.sh
 partslib capacitor add --file /tmp/cap.json
 partslib part filter '{"type":"capacitor"}'
 partslib kicad categories
@@ -126,7 +123,7 @@ See `cli/README.md` for the full command set, payload sources and exit codes.
 tools instead of shell commands. It exposes `part_add`, `part_list`,
 `part_filter`, `part_get`, `part_update`, `part_replace`, `part_delete` and the
 three `kicad_*` payload readers. `kind` selects `part`, `resistor`,
-`capacitor` or `microcontroller`.
+`capacitor`, `microcontroller` or `regulator`.
 
 ```sh
 cd mcp && uv sync
@@ -145,7 +142,6 @@ user-level entry. See `mcp/README.md` for the tool list, result envelope and
 | `config/` | Django project: settings, URLs, WSGI/ASGI entry points |
 | `parts/` | Models, the resource table (`resources.py`), views, validators, migrations, tests |
 | `services/` | `kicad_http_service` (KiCad payloads), the shared payload cleaner and the typed part services (CRUD and validation) |
-| `bindings/` | `.kicad_httplib` files for container-side and host-side KiCad |
 | `cli/` | dependency-free Node client for the catalogue API |
 | `mcp/` | stdio MCP server exposing the catalogue API as tools |
 | `compose.yaml`, `Containerfile`, `dev-entrypoint.sh` | Podman dev stack |
@@ -153,21 +149,19 @@ user-level entry. See `mcp/README.md` for the tool list, result envelope and
 ## Development
 
 ```sh
-just manage test     # test suite, inside the running web container
-just manage check    # Django system checks
-just shell           # Django shell against the dev database
+just manage test
+just manage check
+just shell
 ```
 
-The dev dependencies add `ruff` and `pyright`; run them inside the container
-with `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright`.
+Inside the container: `uv run ruff check .`, `uv run ruff format --check .`
+and `uv run pyright`.
 
 The API contract is generated from `parts/resources.py` and the payload field
 tables: `GET /openapi.json` serves it, and `just manage export_schema <path>`
 writes the same document for code generation. The MCP (`partslib_schema`) and
 the CLI (`partslib schema`) read it from the running service.
 
-Category `1` is resistors, category `2` is capacitors, category `3` is
-microcontrollers and category `4` is every part that has none of those child
-rows in `services/kicad_http_service.py` (`CATEGORIES` and `_CATEGORY_PARTS`);
-another part type needs an entry in both maps, a loader that returns its models,
-and a resource row in `parts/resources.py` for its catalogue endpoints.
+Another part type needs an entry in `CATEGORIES` and `_CATEGORY_PARTS` in
+`services/kicad_http_service.py`, a loader that returns its models, and a
+resource row in `parts/resources.py` for its catalogue endpoints.

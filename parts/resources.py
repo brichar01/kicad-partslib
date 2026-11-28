@@ -10,11 +10,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from parts.models import Capacitor, Microcontroller, Part, Resistor
+from parts.models import Capacitor, Microcontroller, Part, Regulator, Resistor
 from services import (
     capacitor_service,
     microcontroller_service,
     part_service,
+    regulator_service,
     resistor_service,
 )
 from services.payloads import Field, Payload
@@ -95,6 +96,24 @@ MICROCONTROLLER = Resource(
     ),
 )
 
+REGULATOR = Resource(
+    name="regulator",
+    key="regulator",
+    list_key="regulators",
+    missing=Regulator.DoesNotExist,
+    fields=regulator_service.REGULATOR_FIELDS,
+    response=regulator_service.RegulatorResponse,
+    create=regulator_service.create_regulator,
+    list=regulator_service.list_regulators,
+    filter=regulator_service.filter_regulators,
+    get=regulator_service.get_regulator,
+    update=lambda pn, payload, partial: regulator_service.update_regulator(
+        pn, payload, partial=partial
+    ),
+    delete=regulator_service.delete_regulator,
+    serialise=lambda model: regulator_service.regulator_data(cast(Regulator, model)),
+)
+
 PART = Resource(
     name="part",
     key="part",
@@ -113,4 +132,4 @@ PART = Resource(
     serialise=lambda model: part_service.part_data(cast(Part, model)),
 )
 
-RESOURCES = (RESISTOR, CAPACITOR, MICROCONTROLLER, PART)
+RESOURCES = (RESISTOR, CAPACITOR, MICROCONTROLLER, REGULATOR, PART)

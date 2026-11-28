@@ -58,6 +58,33 @@ def microcontroller_payload(**overrides: Any) -> Payload:
     return Payload(data)
 
 
+def regulator_payload(**overrides: Any) -> Payload:
+    """A valid regulator payload; ``overrides`` replace individual fields."""
+    data: dict[str, Any] = {
+        "pn": "U-TLV62569DBVR",
+        "mfn": "Texas Instruments",
+        "mfn_pn": "TLV62569DBVR",
+        "datasheet": "https://www.ti.com/lit/ds/symlink/tlv62569.pdf",
+        "description": "2A 2.5V-5.5V synchronous buck converter, SOT-23-5",
+        "schematic": "Regulator_Switching:TLV62569DBV",
+        "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+        "topology": "BUCK",
+        "input_voltage_min_v": 2.5,
+        "input_voltage_max_v": 5.5,
+        "output_voltage_min_v": 0.6,
+        "output_voltage_max_v": 5.5,
+        "output_current_max_a": 2.0,
+        "quiescent_current_a": 35e-6,
+        "efficiency_pc": 95.0,
+        "switching_frequency_hz": 1.5e6,
+        "output_count": 1,
+        "package": "SOT-23-5",
+        "source": "Digi-Key 296-47360-1-ND",
+    }
+    data.update(overrides)
+    return Payload(data)
+
+
 def payload(**overrides: Any) -> Payload:
     """A valid resistor payload; ``overrides`` replace individual fields."""
     data: dict[str, Any] = {

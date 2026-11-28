@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "partslib": {
+      "command": "uv",
+      "args": ["run", "--project", "mcp", "kicad-partslib-mcp"],
+      "cwd": ".",
+      "env": {
+        "PARTSLIB_URL": "http://localhost:8000"
+      },
+      "exposure": "deferred",
+      "description": "Create and query resistors, capacitors, microcontrollers and generic parts in the kicad-partslib catalogue"
+    }
+  }
+}

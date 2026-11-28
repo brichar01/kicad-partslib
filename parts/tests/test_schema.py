@@ -7,7 +7,7 @@ from django.test import TestCase
 
 from parts import schema
 from parts.resources import RESOURCES
-from services import part_service, resistor_service
+from services import part_service, regulator_service, resistor_service
 
 
 class SchemaDocumentTests(TestCase):
@@ -32,6 +32,14 @@ class SchemaDocumentTests(TestCase):
                 if field.required
             ],
         )
+        self.assertEqual(
+            self.schemas["RegulatorAdd"]["required"],
+            [
+                field.name
+                for field in regulator_service.REGULATOR_FIELDS
+                if field.required
+            ],
+        )
         self.assertEqual(self.schemas["PartAdd"]["required"], ["pn"])
         self.assertEqual(self.schemas["PartAdd"]["additionalProperties"], False)
 
@@ -53,6 +61,15 @@ class SchemaDocumentTests(TestCase):
             self.schemas["PartResponse"]["properties"]["type"]["enum"],
             list(part_service.PART_TYPES),
         )
+
+    def test_regulator_response_schema_comes_from_the_dto(self) -> None:
+        properties = self.schemas["RegulatorResponse"]["properties"]
+
+        self.assertEqual(properties["topology"], {"type": "string"})
+        self.assertEqual(
+            properties["quiescent_current_a"], {"type": ["number", "null"]}
+        )
+        self.assertEqual(properties["output_count"], {"type": "integer"})
 
     def test_filter_schema_carries_the_part_type(self) -> None:
         self.assertEqual(

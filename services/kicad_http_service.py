@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from parts.models import Capacitor, Microcontroller, Part, Resistor
+from parts.models import Capacitor, Microcontroller, Part, Regulator, Resistor
 from parts.validators.capacitor import format_capacitance
 from parts.validators.microcontroller import format_peripherals
 from parts.validators.resistor import format_resistance
@@ -19,6 +19,7 @@ RESISTOR_CATEGORY_ID = "1"
 CAPACITOR_CATEGORY_ID = "2"
 MICROCONTROLLER_CATEGORY_ID = "3"
 PART_CATEGORY_ID = "4"
+REGULATOR_CATEGORY_ID = "5"
 
 CATEGORIES: dict[str, dict[str, str]] = {
     RESISTOR_CATEGORY_ID: {
@@ -37,6 +38,10 @@ CATEGORIES: dict[str, dict[str, str]] = {
         "name": "Parts",
         "description": "Parts without a type-specific library",
     },
+    REGULATOR_CATEGORY_ID: {
+        "name": "Regulators",
+        "description": "Regulators from the part library",
+    },
 }
 
 #: Category id -> loader for the parts belonging to it.
@@ -49,8 +54,10 @@ _CATEGORY_PARTS: dict[str, Callable[[], list[Part]]] = {
             resistor__isnull=True,
             capacitor__isnull=True,
             microcontroller__isnull=True,
+            regulator__isnull=True,
         ).order_by("pn")
     ),
+    REGULATOR_CATEGORY_ID: lambda: list(Regulator.objects.order_by("pn")),
 }
 
 
@@ -91,6 +98,10 @@ def part(pn: str) -> dict[str, object] | None:
     microcontroller = Microcontroller.objects.filter(pk=pn).first()
     if microcontroller is not None:
         return part_summary(microcontroller)
+
+    regulator = Regulator.objects.filter(pk=pn).first()
+    if regulator is not None:
+        return part_summary(regulator)
 
     generic = Part.objects.filter(pk=pn).first()
     if generic is not None:
@@ -135,6 +146,9 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
         reference = "C"
     elif isinstance(part, Microcontroller):
         value = part.mfn_pn or part.processor
+        reference = "U"
+    elif isinstance(part, Regulator):
+        value = part.mfn_pn or part.pn
         reference = "U"
     elif isinstance(part, Resistor):
         value = format_resistance(part.value)
@@ -182,6 +196,21 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
             ("gpio_count", part.gpio_count),
             ("peripherals", format_peripherals(part.peripherals)),
             ("oscillator", part.oscillator),
+            ("package", part.package),
+        )
+    elif isinstance(part, Regulator):
+        optional += (
+            ("topology", part.topology),
+            ("input_voltage_min_v", part.input_voltage_min_v),
+            ("input_voltage_max_v", part.input_voltage_max_v),
+            ("output_voltage_min_v", part.output_voltage_min_v),
+            ("output_voltage_max_v", part.output_voltage_max_v),
+            ("output_current_max_a", part.output_current_max_a),
+            ("quiescent_current_a", part.quiescent_current_a),
+            ("efficiency_pc", part.efficiency_pc),
+            ("switching_frequency_hz", part.switching_frequency_hz),
+            ("dropout_voltage_v", part.dropout_voltage_v),
+            ("output_count", part.output_count),
             ("package", part.package),
         )
 

@@ -34,8 +34,8 @@ partslib schema
 ```
 
 Resources are `part` (the fields shared by every part type), `resistor`,
-`capacitor` and `microcontroller`. Each resource supports `add`, `list`,
-`filter`, `get`, `update` (PATCH), `replace` (PUT) and `delete`.
+`capacitor`, `microcontroller` and `regulator`. Each resource supports `add`,
+`list`, `filter`, `get`, `update` (PATCH), `replace` (PUT) and `delete`.
 
 ```sh
 # Add a microcontroller.
@@ -44,6 +44,16 @@ partslib microcontroller add --set pn=U-LPC55S69-100-LQFP --set mfn=NXP \
   --set program_memory_kb=640 --set ram_kb=320 --set uart_count=8 \
   --set gpio_count=64 --set oscillator='internal RC' --set package=LQFP-100 \
   --set 'peripherals=[{"name":"ADC","count":1,"precision_bits":16}]'
+
+# Add a regulator.
+partslib regulator add --set pn=U-TLV62569DBVR --set mfn='Texas Instruments' \
+  --set mfn_pn=TLV62569DBVR --set topology=BUCK --set input_voltage_min_v=2.5 \
+  --set input_voltage_max_v=5.5 --set output_voltage_min_v=0.6 \
+  --set output_voltage_max_v=5.5 --set output_current_max_a=2 \
+  --set quiescent_current_a=0.000035 --set efficiency_pc=95 \
+  --set switching_frequency_hz=1500000 --set package=SOT-23-5 \
+  --set schematic=benri-projects:TLV62569DBVR \
+  --set footprint=benri-projects:TLV62569DBVR
 
 # Add a capacitor from a JSON file.
 partslib capacitor add --file /tmp/cap.json
@@ -77,10 +87,11 @@ partslib kicad part C-0603-100N-50-X7R-10
 partslib schema > openapi.json
 ```
 
-Add a typed part through `resistor`, `capacitor` or `microcontroller`, not
-through `part`: `part add` creates only the shared `Part` row, and the `type`
-field is read-only. Use `part` for symbols that have no typed child row (ICs,
-connectors and so on), or to inspect and edit the shared fields of any part.
+Add a typed part through `resistor`, `capacitor`, `microcontroller` or
+`regulator`, not through `part`: `part add` creates only the shared `Part` row,
+and the `type` field is read-only. Use `part` for symbols that have no typed
+child row (ICs, connectors and so on), or to inspect and edit the shared fields
+of any part.
 
 ### Payload sources
 

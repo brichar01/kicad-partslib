@@ -110,6 +110,16 @@ def upper_text(validator: Validator) -> Cleaner:
     return Cleaner("string", clean)
 
 
+def required_upper_text(validator: Validator) -> Cleaner:
+    """A required string cleaned and uppercased, unlike optional ``upper_text``."""
+    as_text = text(validator)
+
+    def clean(value: object) -> object:
+        return str(as_text(value)).upper()
+
+    return Cleaner("string", clean)
+
+
 def number(validator: Validator) -> Cleaner:
     def clean(value: object) -> object:
         if not is_number(value):

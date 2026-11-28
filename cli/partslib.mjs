@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Thin REST client for the kicad-partslib catalogue API.
 //
-// The Django service exposes resistor, capacitor, microcontroller and generic
-// part CRUD APIs plus the KiCad HTTP library endpoints. This script is dependency-free so an
+// The Django service exposes resistor, capacitor, microcontroller, regulator
+// and generic part CRUD APIs plus the KiCad HTTP library endpoints. This script is dependency-free so an
 // agent (or a person) can add and inspect parts from a shell without a browser
 // or an installed SDK. Every command prints JSON on stdout and exits non-zero
 // on failure, which makes it safe to call from codemode's bash tool.
@@ -11,7 +11,13 @@ import { readFile } from "node:fs/promises";
 
 const VERSION = "0.1.0";
 const DEFAULT_URL = process.env.PARTSLIB_URL ?? "http://localhost:8000";
-const RESOURCES = new Set(["part", "resistor", "capacitor", "microcontroller"]);
+const RESOURCES = new Set([
+  "part",
+  "resistor",
+  "capacitor",
+  "microcontroller",
+  "regulator",
+]);
 
 const HELP = `partslib ${VERSION} - catalogue client for kicad-partslib
 
@@ -25,6 +31,7 @@ Resources:
   capacitor   capacitors, including capacitance/voltage/dielectric
   microcontroller
               microcontrollers, including processor/memory/peripherals
+  regulator   regulators, including topology/voltage/current/efficiency
 
 Commands for every resource:
   add [json]              create a part
@@ -57,7 +64,7 @@ Options:
 Examples:
   partslib capacitor add '{"pn":"C-1","capacitance_f":"100n","voltage_v":50}'
   partslib capacitor add --file /tmp/cap.json
-  partslib part filter '{"type":"capacitor"}'
+  partslib part filter '{"type":"regulator"}'
   partslib part get C-0603-100N-50-X7R-10
   partslib part delete C-0603-100N-50-X7R-10
   partslib kicad categories
@@ -218,7 +225,7 @@ function requireArgument(positional, index, usage) {
 async function resourceCommand(resource, command, positional, options) {
   if (!RESOURCES.has(resource)) {
     throw new Error(
-      `unknown resource ${resource}; expected part, resistor, capacitor or microcontroller`,
+      `unknown resource ${resource}; expected part, resistor, capacitor, microcontroller or regulator`,
     );
   }
 
