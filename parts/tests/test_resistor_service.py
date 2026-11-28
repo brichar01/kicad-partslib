@@ -1,9 +1,12 @@
+from dataclasses import asdict
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from parts.models import Part, Resistor
 from parts.tests.factories import payload
 from services import resistor_service
+from services.payloads import Payload
 
 
 class CreateResistorTests(TestCase):
@@ -63,7 +66,7 @@ class CreateResistorTests(TestCase):
 
     def test_reports_missing_fields(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
-            resistor_service.create_resistor({"pn": "only-pn"})
+            resistor_service.create_resistor(Payload({"pn": "only-pn"}))
 
         missing = set(ctx.exception.message_dict)
         self.assertIn("mfn", missing)
@@ -101,10 +104,10 @@ class QueryResistorTests(TestCase):
 
     def test_list_resistors_filters(self) -> None:
         self.assertEqual(
-            [r.pn for r in resistor_service.list_resistors(schematic="Device:R")],
+            [r.pn for r in resistor_service.list_resistors({"schematic": "Device:R"})],
             ["R-A", "R-B"],
         )
-        self.assertEqual(resistor_service.list_resistors(schematic="Device:C"), [])
+        self.assertEqual(resistor_service.list_resistors({"schematic": "Device:C"}), [])
 
 
 class UpdateResistorTests(TestCase):
@@ -112,14 +115,18 @@ class UpdateResistorTests(TestCase):
         resistor_service.create_resistor(payload())
 
     def test_partial_update_only_touches_given_fields(self) -> None:
-        resistor = resistor_service.update_resistor("R-0603-10K-1", {"value": "4.7k"})
+        resistor = resistor_service.update_resistor(
+            "R-0603-10K-1", Payload({"value": "4.7k"})
+        )
         self.assertEqual(resistor.value, 4700.0)
         self.assertEqual(resistor.mfn, "Yageo")
         self.assertEqual(Resistor.objects.get(pk="R-0603-10K-1").value, 4700.0)
 
     def test_invalid_update_does_not_save(self) -> None:
         with self.assertRaises(ValidationError):
-            resistor_service.update_resistor("R-0603-10K-1", {"value": "1G", "mfn": ""})
+            resistor_service.update_resistor(
+                "R-0603-10K-1", Payload({"value": "1G", "mfn": ""})
+            )
         self.assertEqual(
             resistor_service.get_resistor("R-0603-10K-1").mfn,
             "Yageo",
@@ -128,12 +135,12 @@ class UpdateResistorTests(TestCase):
     def test_full_update_requires_all_fields(self) -> None:
         with self.assertRaises(ValidationError):
             resistor_service.update_resistor(
-                "R-0603-10K-1", {"pn": "R-0603-10K-1"}, partial=False
+                "R-0603-10K-1", Payload({"pn": "R-0603-10K-1"}), partial=False
             )
 
     def test_update_missing_resistor_raises(self) -> None:
         with self.assertRaises(Resistor.DoesNotExist):
-            resistor_service.update_resistor("nope", {"value": "1k"})
+            resistor_service.update_resistor("nope", Payload({"value": "1k"}))
 
 
 class DeleteResistorTests(TestCase):
@@ -165,12 +172,16 @@ class FilterResistorTests(TestCase):
 
     def test_empty_filter_returns_everything(self) -> None:
         self.assertEqual(
-            [r.pn for r in resistor_service.filter_resistors({})], ["R-A", "R-B"]
+            [r.pn for r in resistor_service.filter_resistors(Payload({}))],
+            ["R-A", "R-B"],
         )
 
     def test_filters_by_value_in_ohms(self) -> None:
         self.assertEqual(
-            [r.pn for r in resistor_service.filter_resistors({"value": "2.2k"})],
+            [
+                r.pn
+                for r in resistor_service.filter_resistors(Payload({"value": "2.2k"}))
+            ],
             ["R-B"],
         )
 
@@ -179,7 +190,7 @@ class FilterResistorTests(TestCase):
             [
                 r.pn
                 for r in resistor_service.filter_resistors(
-                    {"mfn": "Vishay", "schematic": "Device:R_Small"}
+                    Payload({"mfn": "Vishay", "schematic": "Device:R_Small"})
                 )
             ],
             ["R-B"],
@@ -187,31 +198,36 @@ class FilterResistorTests(TestCase):
 
     def test_filters_by_number(self) -> None:
         self.assertEqual(
-            [r.pn for r in resistor_service.filter_resistors({"tolerance_pc": 5.0})],
+            [
+                r.pn
+                for r in resistor_service.filter_resistors(
+                    Payload({"tolerance_pc": 5.0})
+                )
+            ],
             ["R-B"],
         )
 
     def test_no_match_returns_empty_list(self) -> None:
-        self.assertEqual(resistor_service.filter_resistors({"pn": "nope"}), [])
+        self.assertEqual(resistor_service.filter_resistors(Payload({"pn": "nope"})), [])
 
     def test_rejects_unknown_fields(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
-            resistor_service.filter_resistors({"colour": "blue", "foo": 1})
+            resistor_service.filter_resistors(Payload({"colour": "blue", "foo": 1}))
         messages = ctx.exception.messages
         self.assertTrue(any("colour" in message for message in messages))
         self.assertTrue(any("foo" in message for message in messages))
 
     def test_rejects_invalid_values(self) -> None:
         with self.assertRaises(ValidationError) as ctx:
-            resistor_service.filter_resistors({"value": "ten k", "power_w": 0})
+            resistor_service.filter_resistors(Payload({"value": "ten k", "power_w": 0}))
         self.assertEqual(set(ctx.exception.message_dict), {"value", "power_w"})
 
 
 class SerializationTests(TestCase):
-    def test_resistor_to_dict_contains_all_fields(self) -> None:
+    def test_resistor_response_contains_all_fields(self) -> None:
         resistor = resistor_service.create_resistor(payload())
         self.assertEqual(
-            resistor_service.resistor_to_dict(resistor),
+            asdict(resistor_service.resistor_response(resistor)),
             {
                 "pn": "R-0603-10K-1",
                 "mfn": "Yageo",

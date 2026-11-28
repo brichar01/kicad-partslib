@@ -35,6 +35,7 @@ def _names_at_depth(text: str, kind: str, target_depth: int) -> frozenset[str]:
     names: set[str] = set()
     depth = 0
     expect_name = False
+
     for match in TOKEN_RE.finditer(text):
         token = match.group()
         if token == "(":
@@ -61,7 +62,6 @@ def _symbol_names_cached(path: str, mtime: float) -> frozenset[str]:
 
 
 def symbol_names(path: str | Path) -> frozenset[str]:
-    """Names of the symbols defined in a ``.kicad_sym`` file."""
     library = Path(path)
     try:
         mtime = library.stat().st_mtime
@@ -85,13 +85,14 @@ def _footprint_names_cached(key: tuple[tuple[str, float], ...]) -> frozenset[str
 
 
 def footprint_names(directory: str | Path) -> frozenset[str]:
-    """Names of the footprints in a ``.pretty`` library directory."""
     library = Path(directory)
+
     if not library.is_dir():
         raise LibraryUnavailable(
             f"cannot read footprint library {str(library)!r}: not a directory"
         )
     key: list[tuple[str, float]] = []
+
     for path in sorted(library.glob("*.kicad_mod")):
         try:
             key.append((str(path), path.stat().st_mtime))

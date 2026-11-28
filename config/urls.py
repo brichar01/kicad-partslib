@@ -1,32 +1,44 @@
-"""
-URL configuration for config project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
-
 from django.contrib import admin
 from django.urls import path
 
 from parts import kicad_views, views
+from parts.resources import RESOURCES
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("resistor/add", views.resistor_add, name="resistor-add"),
-    path("resistor/list", views.resistor_list, name="resistor-list"),
-    path("resistor/filter", views.resistor_filter, name="resistor-filter"),
-    path("resistor/<str:pn>", views.resistor_detail, name="resistor-detail"),
-    # KiCad HTTP symbol library ("database library") endpoints.
+    path("openapi.json", views.openapi, name="openapi"),
+]
+
+for resource in RESOURCES:
+    urlpatterns += [
+        path(
+            f"{resource.name}/add",
+            views.resource_add,
+            {"resource": resource},
+            name=f"{resource.name}-add",
+        ),
+        path(
+            f"{resource.name}/list",
+            views.resource_list,
+            {"resource": resource},
+            name=f"{resource.name}-list",
+        ),
+        path(
+            f"{resource.name}/filter",
+            views.resource_filter,
+            {"resource": resource},
+            name=f"{resource.name}-filter",
+        ),
+        path(
+            f"{resource.name}/<str:pn>",
+            views.resource_detail,
+            {"resource": resource},
+            name=f"{resource.name}-detail",
+        ),
+    ]
+
+# KiCad HTTP symbol library ("database library") endpoints.
+urlpatterns += [
     path("kicad-api/v1/", kicad_views.api_root, name="kicad-api-root"),
     path(
         "kicad-api/v1/categories.json", kicad_views.categories, name="kicad-categories"

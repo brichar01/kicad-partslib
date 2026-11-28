@@ -1,5 +1,10 @@
 FROM python:3.13-slim
 
+# libatomic is needed by the Node runtime pyright downloads for type checking.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # uv provides the project environment; /opt/venv is outside the bind-mounted
 # source tree so it survives the dev volume mount.
 COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /uvx /bin/

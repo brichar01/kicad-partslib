@@ -13,3 +13,8 @@ dev = [
     "pyright>=1.1.414",
     "ruff>=0.17.4",
 ]
+
+[tool.pyright]
+include = ["config", "parts", "services", "manage.py"]
+pythonVersion = "3.13"
+typeCheckingMode = "basic"

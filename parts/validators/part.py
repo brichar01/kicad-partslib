@@ -4,11 +4,25 @@ from __future__ import annotations
 
 import re
 from difflib import get_close_matches
+from typing import TypeGuard
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from parts import kicad_libraries
+
+NUMBER_TYPES = (int, float)
+
+
+def is_number(value: object) -> TypeGuard[float | int]:
+    """Narrow ``value`` to a real number (bools are not numbers here)."""
+    return isinstance(value, NUMBER_TYPES) and not isinstance(value, bool)
+
+
+def is_integer(value: object) -> TypeGuard[float | int]:
+    """Narrow ``value`` to an int or a float with no fractional part."""
+    return is_number(value) and float(value).is_integer()
+
 
 #: KiCad library identifiers such as ``Device:R`` or ``Resistor_SMD:R_0603_1608Metric``.
 KICAD_LIBRARY_ID_PATTERN = r"^[A-Za-z0-9_.+-]+:[A-Za-z0-9_.+-]+$"

@@ -13,7 +13,6 @@ class Part(models.Model):
     mfn_pn = models.CharField(
         max_length=100, blank=True, verbose_name="manufacturer part number"
     )
-    #: Resistance in ohms; the API accepts "10k"-style strings and stores the parsed value.
     value = models.FloatField(null=True, blank=True)
     datasheet = models.CharField(max_length=500, blank=True)
     description = models.TextField(blank=True)

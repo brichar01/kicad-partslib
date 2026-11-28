@@ -3,22 +3,16 @@
 from __future__ import annotations
 
 import re
-from typing import TypeGuard
 
 from django.core.exceptions import ValidationError
+
+from parts.validators.part import is_number
 
 #: Resistor values such as ``0``, ``3.3``, ``330``, ``10k``, ``1M``.
 RESISTOR_VALUE_PATTERN = r"^[0-9]+(?:\.[0-9]+)?[kKM]?$"
 RESISTOR_VALUE_RE = re.compile(RESISTOR_VALUE_PATTERN)
 
 _MULTIPLIERS = {"": 1.0, "k": 1e3, "K": 1e3, "M": 1e6}
-
-NUMBER_TYPES = (int, float)
-
-
-def is_number(value: object) -> TypeGuard[float | int]:
-    """Narrow ``value`` to a real number (bools are not numbers here)."""
-    return isinstance(value, NUMBER_TYPES) and not isinstance(value, bool)
 
 
 def resistor_value_validator(value: object) -> None:

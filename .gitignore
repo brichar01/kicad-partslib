@@ -18,3 +18,4 @@ pgdata/
 # Local configuration and logs
 .env
 *.log
+node_modules/

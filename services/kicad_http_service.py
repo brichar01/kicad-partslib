@@ -4,29 +4,53 @@ KiCad's HTTP symbol libraries (see the developer docs, "HTTP Libraries") poll a
 REST-like API: the root URL lists the endpoint keys, then the library asks for
 the categories, the parts in a category, and one detailed part. Every value in
 the payload has to be a string, including ids, numbers and booleans.
-
-Category ``1`` is the resistor library.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from parts.models import Resistor
+from parts.models import Capacitor, Microcontroller, Part, Resistor
+from parts.validators.capacitor import format_capacitance
+from parts.validators.microcontroller import format_peripherals
 from parts.validators.resistor import format_resistance
 
 RESISTOR_CATEGORY_ID = "1"
+CAPACITOR_CATEGORY_ID = "2"
+MICROCONTROLLER_CATEGORY_ID = "3"
+PART_CATEGORY_ID = "4"
 
 CATEGORIES: dict[str, dict[str, str]] = {
     RESISTOR_CATEGORY_ID: {
         "name": "Resistors",
         "description": "Resistors from the part library",
     },
+    CAPACITOR_CATEGORY_ID: {
+        "name": "Capacitors",
+        "description": "Capacitors from the part library",
+    },
+    MICROCONTROLLER_CATEGORY_ID: {
+        "name": "Microcontrollers",
+        "description": "Microcontrollers from the part library",
+    },
+    PART_CATEGORY_ID: {
+        "name": "Parts",
+        "description": "Parts without a type-specific library",
+    },
 }
 
 #: Category id -> loader for the parts belonging to it.
-_CATEGORY_PARTS: dict[str, Callable[[], list[Resistor]]] = {
+_CATEGORY_PARTS: dict[str, Callable[[], list[Part]]] = {
     RESISTOR_CATEGORY_ID: lambda: list(Resistor.objects.order_by("pn")),
+    CAPACITOR_CATEGORY_ID: lambda: list(Capacitor.objects.order_by("pn")),
+    MICROCONTROLLER_CATEGORY_ID: lambda: list(Microcontroller.objects.order_by("pn")),
+    PART_CATEGORY_ID: lambda: list(
+        Part.objects.filter(
+            resistor__isnull=True,
+            capacitor__isnull=True,
+            microcontroller__isnull=True,
+        ).order_by("pn")
+    ),
 }
 
 
@@ -52,19 +76,31 @@ def parts_in_category(category_id: str) -> list[dict[str, object]] | None:
     loader = _CATEGORY_PARTS.get(category_id)
     if loader is None:
         return None
-    return [part_summary(resistor) for resistor in loader()]
+    return [part_summary(part) for part in loader()]
 
 
 def part(pn: str) -> dict[str, object] | None:
-    """Detailed part payload, or ``None`` when the part number is unknown."""
     resistor = Resistor.objects.filter(pk=pn).first()
-    if resistor is None:
-        return None
-    return part_detail(resistor)
+    if resistor is not None:
+        return part_summary(resistor)
+
+    capacitor = Capacitor.objects.filter(pk=pn).first()
+    if capacitor is not None:
+        return part_summary(capacitor)
+
+    microcontroller = Microcontroller.objects.filter(pk=pn).first()
+    if microcontroller is not None:
+        return part_summary(microcontroller)
+
+    generic = Part.objects.filter(pk=pn).first()
+    if generic is not None:
+        return part_summary(generic)
+
+    return None
 
 
-def part_summary(resistor: Resistor) -> dict[str, object]:
-    """One entry of ``parts/category/<id>.json``.
+def part_summary(part: Part) -> dict[str, object]:
+    """One entry of ``parts/category/<id>.json``, also served as the detail.
 
     ``symbolIdStr`` belongs in the summary, not only in the part detail: KiCad
     builds its symbol cache from the category listing and returns those cached
@@ -73,49 +109,82 @@ def part_summary(resistor: Resistor) -> dict[str, object]:
     pins.
     """
     return {
-        "id": resistor.pn,
-        "name": resistor.pn,
-        "symbolIdStr": resistor.schematic,
-        "description": resistor.description,
-        "footprint_filters": _footprint_filters(resistor),
-        "fields": _fields(resistor),
+        "id": part.pn,
+        "name": part.pn,
+        "symbolIdStr": part.schematic,
+        "description": part.description,
+        "footprint_filters": _footprint_filters(part),
+        "fields": _fields(part),
     }
 
 
-def part_detail(resistor: Resistor) -> dict[str, object]:
-    """The ``parts/<id>.json`` payload for one resistor."""
-    return {
-        "id": resistor.pn,
-        "name": resistor.pn,
-        "symbolIdStr": resistor.schematic,
-        "description": resistor.description,
-        "footprint_filters": _footprint_filters(resistor),
-        "fields": _fields(resistor),
-    }
+def _footprint_filters(part: Part) -> list[str]:
+    return [part.footprint] if part.footprint else []
 
 
-def _footprint_filters(resistor: Resistor) -> list[str]:
-    return [resistor.footprint] if resistor.footprint else []
+def _fields(part: Part) -> dict[str, dict[str, str]]:
+    """KiCad symbol fields, all values stringified.
 
+    A generic part leaves ``reference`` out, so KiCad keeps the reference
+    prefix of the source symbol (``J`` for a connector, ``U`` for an IC, ...)
+    instead of the library forcing one prefix on every part in it.
+    """
+    reference: str | None
+    if isinstance(part, Capacitor):
+        value = format_capacitance(part.capacitance_f)
+        reference = "C"
+    elif isinstance(part, Microcontroller):
+        value = part.mfn_pn or part.processor
+        reference = "U"
+    elif isinstance(part, Resistor):
+        value = format_resistance(part.value)
+        reference = "R"
+    else:
+        value = part.mfn_pn or part.pn
+        reference = None
 
-def _fields(resistor: Resistor) -> dict[str, dict[str, str]]:
-    """KiCad symbol fields, all values stringified."""
     fields: dict[str, dict[str, str]] = {
-        "footprint": {"value": resistor.footprint, "visible": "False"},
-        "datasheet": {"value": resistor.datasheet, "visible": "False"},
-        "value": {"value": format_resistance(resistor.value)},
-        "reference": {"value": "R"},
+        "footprint": {"value": part.footprint, "visible": "False"},
+        "datasheet": {"value": part.datasheet, "visible": "False"},
+        "value": {"value": value},
     }
+    if reference is not None:
+        fields["reference"] = {"value": reference}
+
     optional: tuple[tuple[str, object], ...] = (
-        ("pn", resistor.pn),
-        ("mfn", resistor.mfn),
-        ("mfn_pn", resistor.mfn_pn),
-        ("description", resistor.description),
-        ("power_w", resistor.power_w),
-        ("tolerance_pc", resistor.tolerance_pc),
-        ("temperature_coef_ppm", resistor.temperature_coef_ppm),
-        ("source", resistor.source),
+        ("pn", part.pn),
+        ("mfn", part.mfn),
+        ("mfn_pn", part.mfn_pn),
+        ("description", part.description),
+        ("source", part.source),
     )
+    if isinstance(part, Capacitor):
+        optional += (
+            ("voltage_v", part.voltage_v),
+            ("tolerance_pc", part.tolerance_pc),
+            ("capacitor_type", part.dielectric),
+            ("series", part.series),
+        )
+    elif isinstance(part, Resistor):
+        optional += (
+            ("power_w", part.power_w),
+            ("tolerance_pc", part.tolerance_pc),
+            ("temperature_coef_ppm", part.temperature_coef_ppm),
+        )
+    elif isinstance(part, Microcontroller):
+        optional += (
+            ("processor", part.processor),
+            ("processor_count", part.processor_count),
+            ("speed_mhz", part.speed_mhz),
+            ("program_memory_kb", part.program_memory_kb),
+            ("ram_kb", part.ram_kb),
+            ("uart_count", part.uart_count),
+            ("gpio_count", part.gpio_count),
+            ("peripherals", format_peripherals(part.peripherals)),
+            ("oscillator", part.oscillator),
+            ("package", part.package),
+        )
+
     for name, value in optional:
         if value is None or value == "":
             continue

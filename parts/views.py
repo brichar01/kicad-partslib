@@ -1,5 +1,10 @@
+"""Catalogue API views, one generic handler per route shape.
+
+The resource description in :mod:`parts.resources` supplies the service calls,
+the response key and the model's missing-row exception.
+"""
+
 import json
-from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -7,18 +12,18 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from parts.models import Resistor
-from services import resistor_service
+from parts.resources import Resource
+from parts.schema import openapi as openapi_document
+from services.payloads import Payload
 
 
-def _parse_json(request: HttpRequest) -> tuple[Any, JsonResponse | None]:
+def _json_body(request: HttpRequest) -> object:
     try:
-        return json.loads(request.body or b"{}"), None
+        return json.loads(request.body or b"{}")
     except (ValueError, UnicodeDecodeError):
-        return None, JsonResponse(
-            {"errors": {"__all__": ["Request body must be valid JSON."]}},
-            status=400,
-        )
+        raise ValidationError(
+            {"__all__": ["Request body must be valid JSON."]}
+        ) from None
 
 
 def _validation_response(exc: ValidationError) -> JsonResponse:
@@ -26,109 +31,99 @@ def _validation_response(exc: ValidationError) -> JsonResponse:
     return JsonResponse({"errors": errors}, status=400)
 
 
-def _not_found(pn: str) -> JsonResponse:
+def _not_found(pn: str, kind: str) -> JsonResponse:
+    return JsonResponse({"errors": {"pn": [f"No {kind} with pn {pn!r}."]}}, status=404)
+
+
+def _integrity_response() -> JsonResponse:
     return JsonResponse(
-        {"errors": {"pn": [f"No resistor with pn {pn!r}."]}}, status=404
+        {"errors": {"pn": ["A part with this pn already exists."]}}, status=409
     )
 
 
-@csrf_exempt
-@require_POST
-def resistor_add(request: HttpRequest) -> JsonResponse:
-    """POST /resistor/add - validate a resistor payload and create it."""
-    payload, error = _parse_json(request)
-    if error is not None:
-        return error
-
+def _is_duplicate(exc: ValidationError) -> bool:
+    """True when the only problem is a part number that already exists."""
     try:
-        resistor = resistor_service.create_resistor(payload)
-    except ValidationError as exc:
-        return _validation_response(exc)
-    except IntegrityError:
-        return JsonResponse(
-            {"errors": {"pn": ["A part with this pn already exists."]}},
-            status=409,
-        )
+        messages = exc.message_dict
+    except AttributeError:
+        return False
 
-    return JsonResponse(
-        {"resistor": resistor_service.resistor_to_dict(resistor)}, status=201
+    return set(messages) == {"pn"} and any(
+        "already exists" in message for message in messages["pn"]
     )
 
 
 @require_GET
-def resistor_list(request: HttpRequest) -> JsonResponse:
-    """GET /resistor/list - every resistor, ordered by part number."""
-    resistors = resistor_service.list_resistors()
-    return JsonResponse(
-        {
-            "resistors": [
-                resistor_service.resistor_to_dict(resistor) for resistor in resistors
-            ]
-        }
-    )
+def openapi(request: HttpRequest) -> JsonResponse:
+    return JsonResponse(openapi_document())
 
 
 @csrf_exempt
 @require_POST
-def resistor_filter(request: HttpRequest) -> JsonResponse:
-    """POST /resistor/filter - filter resistors by any subset of their fields."""
-    payload, error = _parse_json(request)
-    if error is not None:
-        return error
-
+def resource_add(request: HttpRequest, resource: Resource) -> JsonResponse:
     try:
-        resistors = resistor_service.filter_resistors(payload)
+        payload = Payload.from_json(_json_body(request))
+        model = resource.create(payload)
+    except ValidationError as exc:
+        if _is_duplicate(exc):
+            return _integrity_response()
+
+        return _validation_response(exc)
+    except IntegrityError:
+        return _integrity_response()
+
+    return JsonResponse({resource.key: resource.serialise(model)}, status=201)
+
+
+@require_GET
+def resource_list(request: HttpRequest, resource: Resource) -> JsonResponse:
+    models = [resource.serialise(model) for model in resource.list()]
+    return JsonResponse({resource.list_key: models})
+
+
+@csrf_exempt
+@require_POST
+def resource_filter(request: HttpRequest, resource: Resource) -> JsonResponse:
+    try:
+        payload = Payload.from_json(_json_body(request), noun="Filter")
+        models = [resource.serialise(model) for model in resource.filter(payload)]
     except ValidationError as exc:
         return _validation_response(exc)
 
-    return JsonResponse(
-        {
-            "resistors": [
-                resistor_service.resistor_to_dict(resistor) for resistor in resistors
-            ]
-        }
-    )
+    return JsonResponse({resource.list_key: models})
 
 
 @csrf_exempt
 @require_http_methods(["GET", "PUT", "PATCH", "DELETE"])
-def resistor_detail(request: HttpRequest, pn: str) -> JsonResponse:
-    """GET/PUT/PATCH/DELETE /resistor/<pn> - single-resistor CRUD."""
+def resource_detail(request: HttpRequest, resource: Resource, pn: str) -> JsonResponse:
     if request.method == "DELETE":
         try:
-            resistor_service.delete_resistor(pn)
-        except Resistor.DoesNotExist:
-            return _not_found(pn)
+            resource.delete(pn)
+        except resource.missing:
+            return _not_found(pn, resource.name)
+
         return JsonResponse({}, status=204)
 
     if request.method == "GET":
         try:
-            resistor = resistor_service.get_resistor(pn)
-        except Resistor.DoesNotExist:
-            return _not_found(pn)
-        return JsonResponse({"resistor": resistor_service.resistor_to_dict(resistor)})
+            model = resource.get(pn)
+        except resource.missing:
+            return _not_found(pn, resource.name)
 
-    payload, error = _parse_json(request)
-    if error is not None:
-        return error
-    if not isinstance(payload, dict):
-        return JsonResponse(
-            {"errors": {"__all__": ["Payload must be a JSON object."]}}, status=400
-        )
+        return JsonResponse({resource.key: resource.serialise(model)})
 
-    payload = dict(payload)
-    payload.setdefault("pn", pn)
-    if str(payload["pn"]).strip() != pn:
-        return JsonResponse(
-            {"errors": {"pn": ["pn in the payload must match the URL."]}}, status=400
-        )
-
-    partial = request.method == "PATCH"
     try:
-        resistor = resistor_service.update_resistor(pn, payload, partial=partial)
-    except Resistor.DoesNotExist:
-        return _not_found(pn)
+        payload = Payload.from_json(_json_body(request)).with_default("pn", pn)
+        if str(payload.get("pn")).strip() != pn:
+            return JsonResponse(
+                {"errors": {"pn": ["pn in the payload must match the URL."]}},
+                status=400,
+            )
+
+        model = resource.update(pn, payload, request.method == "PATCH")
+    except resource.missing:
+        return _not_found(pn, resource.name)
     except ValidationError as exc:
         return _validation_response(exc)
 
-    return JsonResponse({"resistor": resistor_service.resistor_to_dict(resistor)})
+    return JsonResponse({resource.key: resource.serialise(model)})

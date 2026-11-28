@@ -4,6 +4,8 @@
 #   just partslib manage <args>   # any manage.py command in the dev container
 #   just partslib shell           # Django shell against the dev database
 #   just partslib serve           # start the stack for a local KiCad instance
+#   just partslib cli-test        # run the partslib CLI tests
+#   just partslib mcp-test        # run the partslib MCP server tests
 
 set shell := ["bash", "-uc"]
 
@@ -31,6 +33,14 @@ manage *args:
 # Open a Django shell in the running dev container.
 shell *args:
     {{compose}} exec web uv run manage.py shell {{args}}
+
+# Run the partslib CLI tests (Node 20+, no Django needed).
+cli-test:
+    cd {{root / "cli"}} && npm test
+
+# Run the partslib MCP server tests (stub API, no Django needed).
+mcp-test:
+    cd {{root / "mcp"}} && uv run pytest -q
 
 # Start the dev stack and register the symbol and footprint libraries with the
 # local KiCad config.
