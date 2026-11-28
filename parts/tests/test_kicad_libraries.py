@@ -11,6 +11,7 @@ from parts.validators.part import footprint_validator, schematic_validator
 STATIC_LIBRARIES = Path(__file__).parent / "static" / "kicad-libs"
 SYMBOL_LIBRARY = STATIC_LIBRARIES / "testlib.kicad_sym"
 FOOTPRINT_LIBRARY = STATIC_LIBRARIES / "testlib.pretty"
+WRAPPED_FOOTPRINT_LIBRARY = STATIC_LIBRARIES / "wrapped.pretty"
 QUOTED_LIBRARY = STATIC_LIBRARIES / "quoted.kicad_sym"
 
 
@@ -44,6 +45,11 @@ class SymbolIndexTests(StaticLibraryTestCase):
     def test_reads_footprint_names(self) -> None:
         self.assertEqual(
             kicad_libraries.footprint_names(FOOTPRINT_LIBRARY), {"ALPHA", "BETA_TWO"}
+        )
+
+    def test_reads_a_footprint_wrapped_in_a_library_container(self) -> None:
+        self.assertEqual(
+            kicad_libraries.footprint_names(WRAPPED_FOOTPRINT_LIBRARY), {"GAMMA"}
         )
 
     def test_ignores_quoted_tokens_that_look_like_tokens(self) -> None:

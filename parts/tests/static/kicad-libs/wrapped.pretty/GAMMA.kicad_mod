@@ -1,0 +1,17 @@
+(kicad_footprint_lib
+	(version 20261031)
+	(generator "kicad_footprint_editor")
+	(generator_version "10.99")
+	(footprint "GAMMA"
+		(version 20261031)
+		(generator "kicad_footprint_editor")
+		(generator_version "10.99")
+		(layer "F.Cu")
+		(attr smd)
+		(pad "1" smd rect
+			(at 0 0)
+			(size 1 1)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+		)
+	)
+)

@@ -30,8 +30,11 @@ def _unquote(token: str) -> str:
     return token
 
 
-def _names_at_depth(text: str, kind: str, target_depth: int) -> frozenset[str]:
-    """Collect the names of ``(kind "NAME" ...)`` lists at ``target_depth``."""
+def _names_at_depth(
+    text: str, kind: str, target_depths: int | frozenset[int]
+) -> frozenset[str]:
+    """Collect the names of ``(kind "NAME" ...)`` lists at the target depths."""
+    depths = {target_depths} if isinstance(target_depths, int) else set(target_depths)
     names: set[str] = set()
     depth = 0
     expect_name = False
@@ -43,10 +46,10 @@ def _names_at_depth(text: str, kind: str, target_depth: int) -> frozenset[str]:
         elif token == ")":
             depth -= 1
         elif expect_name:
-            if depth == target_depth:
+            if depth in depths:
                 names.add(_unquote(token))
             expect_name = False
-        elif token == kind and depth == target_depth:
+        elif token == kind and depth in depths:
             expect_name = True
     return frozenset(names)
 
@@ -80,7 +83,10 @@ def _footprint_names_cached(key: tuple[tuple[str, float], ...]) -> frozenset[str
             text = Path(path).read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             raise LibraryUnavailable(f"cannot read footprint {path!r}: {exc}") from exc
-        names |= _names_at_depth(text, "footprint", 1)
+        # A footprint file may be a bare ``(footprint ...)`` or the whole thing wrapped in
+        # ``(kicad_footprint_lib ...)`` by the KiCad 10.99 footprint editor, which puts the
+        # name one level deeper.
+        names |= _names_at_depth(text, "footprint", frozenset({1, 2}))
     return frozenset(names)
 
 
