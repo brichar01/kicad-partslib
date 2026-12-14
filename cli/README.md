@@ -34,8 +34,9 @@ partslib schema
 ```
 
 Resources are `part` (the fields shared by every part type), `resistor`,
-`capacitor`, `microcontroller` and `regulator`. Each resource supports `add`,
-`list`, `filter`, `get`, `update` (PATCH), `replace` (PUT) and `delete`.
+`capacitor`, `microcontroller`, `regulator` and `inductor`. Each resource
+supports `add`, `list`, `filter`, `get`, `update` (PATCH), `replace` (PUT) and
+`delete`.
 
 ```sh
 # Add a microcontroller.
@@ -87,8 +88,9 @@ partslib kicad part C-0603-100N-50-X7R-10
 partslib schema > openapi.json
 ```
 
-Add a typed part through `resistor`, `capacitor`, `microcontroller` or
-`regulator`, not through `part`: `part add` creates only the shared `Part` row,
+Add a typed part through `resistor`, `capacitor`, `microcontroller`,
+`regulator` or `inductor`, not through `part`: `part add` creates only the
+shared `Part` row,
 and the `type` field is read-only. Use `part` for symbols that have no typed
 child row (ICs, connectors and so on), or to inspect and edit the shared fields
 of any part.

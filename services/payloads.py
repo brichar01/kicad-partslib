@@ -174,7 +174,10 @@ def parsed(parser: Callable[[object], object], *, example: str) -> Cleaner:
 
 
 def parsed_or_number(
-    parser: Callable[[object], object], validator: Validator
+    parser: Callable[[object], object],
+    validator: Validator,
+    *,
+    example: str = "100n",
 ) -> Cleaner:
     def clean(value: object) -> object:
         try:
@@ -186,7 +189,7 @@ def parsed_or_number(
                 raise TypeError
         except (TypeError, ValueError):
             raise ValidationError(
-                "Must be a number or a value such as 100n.",
+                f"Must be a number or a value such as {example}.",
                 code="invalid",
             ) from None
 

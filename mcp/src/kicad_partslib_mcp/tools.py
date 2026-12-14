@@ -16,7 +16,9 @@ from kicad_partslib_mcp.app import mcp
 from kicad_partslib_mcp.client import PartslibError, request
 
 #: Which catalogue resource an endpoint belongs to.
-ResourceKind = Literal["part", "resistor", "capacitor", "microcontroller", "regulator"]
+ResourceKind = Literal[
+    "part", "resistor", "capacitor", "microcontroller", "regulator", "inductor"
+]
 
 Payload = dict[str, Any]
 
@@ -61,17 +63,21 @@ async def part_add(kind: ResourceKind, fields: Payload) -> Payload:
 
     ``kind="part"`` creates only the shared Part row (pn, mfn, mfn_pn, value,
     datasheet, description, schematic, footprint, source); ``"resistor"``,
-    ``"capacitor"``, ``"microcontroller"`` and ``"regulator"`` create the typed
-    part and its child row. Typed payloads require mfn, mfn_pn, datasheet,
-    description and schematic plus their own fields: resistor
+    ``"capacitor"``, ``"microcontroller"``, ``"regulator"`` and ``"inductor"``
+    create the typed part and its child row. Typed payloads require mfn, mfn_pn,
+    datasheet, description and schematic plus their own fields: resistor
     value/power_w/tolerance_pc/temperature_coef_ppm, capacitor
     capacitance_f/voltage_v/tolerance_pc/dielectric/series, microcontroller
     processor/processor_count/speed_mhz/program_memory_kb/ram_kb/uart_count/
-    gpio_count/peripherals/oscillator/package, or regulator
+    gpio_count/peripherals/oscillator/package, regulator
     topology/input_voltage_min_v/input_voltage_max_v/output_voltage_min_v/
     output_voltage_max_v/output_current_max_a/package plus optional
     quiescent_current_a/efficiency_pc/switching_frequency_hz/dropout_voltage_v/
-    output_count.
+    output_count, or inductor
+    inductance_h/tolerance_pc/current_rated_a plus optional
+    current_saturation_a/current_temp_rise_a/dcr_ohm/self_resonant_frequency_hz/
+    operating_temperature_min_c/operating_temperature_max_c/terminal_count/
+    package/series.
     """
     return await _call("POST", f"{kind}/add", fields)
 
@@ -81,9 +87,9 @@ async def part_list(kind: ResourceKind = "part") -> Payload:
     """List parts, ordered by part number.
 
     ``kind="part"`` lists every part with a read-only ``type`` discriminator of
-    part, resistor, capacitor, microcontroller or regulator. Use ``"resistor"``,
-    ``"capacitor"``, ``"microcontroller"`` or ``"regulator"`` to list only that
-    type with its typed fields.
+    part, resistor, capacitor, microcontroller, regulator or inductor. Use
+    ``"resistor"``, ``"capacitor"``, ``"microcontroller"``, ``"regulator"`` or
+    ``"inductor"`` to list only that type with its typed fields.
     """
     return await _call("GET", f"{kind}/list")
 
@@ -94,9 +100,10 @@ async def part_filter(kind: ResourceKind, filters: Payload) -> Payload:
 
     ``filters`` uses the payload field names for the resource. For
     ``kind="part"`` the keys are the shared fields plus ``type``
-    (part, resistor, capacitor, microcontroller or regulator); unknown keys are
-    reported in ``errors``. Resistance values accept strings such as ``"10k"``
-    and capacitance values accept strings such as ``"100n"``.
+    (part, resistor, capacitor, microcontroller, regulator or inductor); unknown
+    keys are reported in ``errors``. Resistance values accept strings such as
+    ``"10k"``, capacitance values accept strings such as ``"100n"`` and
+    inductance values accept strings such as ``"2.2u"``.
     """
     return await _call("POST", f"{kind}/filter", filters)
 
@@ -167,9 +174,9 @@ async def kicad_category_parts(category_id: str) -> Payload:
     """List the KiCad payload for every part in one category.
 
     Category ``1`` is resistors, ``2`` is capacitors, ``3`` is
-    microcontrollers, ``4`` is generic parts with no type-specific library and
-    ``5`` is regulators. These are the summaries KiCad uses to materialise its
-    symbol cache.
+    microcontrollers, ``4`` is generic parts with no type-specific library,
+    ``5`` is regulators and ``6`` is inductors. These are the summaries KiCad
+    uses to materialise its symbol cache.
     """
     return await _call(
         "GET",

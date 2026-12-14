@@ -1,8 +1,8 @@
 # kicad-partslib
 
 Django and Postgres service that serves a KiCad HTTP symbol library (a
-"database library") from resistor, capacitor, microcontroller, regulator and
-generic part catalogues.
+"database library") from resistor, capacitor, microcontroller, regulator,
+inductor and generic part catalogues.
 KiCad polls the API for a category list, part summaries and part details; each
 part resolves back to the symbol in the local `benri-projects` library.
 
@@ -11,7 +11,7 @@ part resolves back to the symbol in the local `benri-projects` library.
 | Endpoint | Payload |
 | --- | --- |
 | `GET /kicad-api/v1/` | `{"categories": "", "parts": ""}` — the keys KiCad validates |
-| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*, `5` = *Regulators*) |
+| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*, `5` = *Regulators*, `6` = *Inductors*) |
 | `GET /kicad-api/v1/parts/category/1.json` | One summary per part: `id`, `name`, `description`, `symbolIdStr`, `footprint_filters`, `fields` |
 | `GET /kicad-api/v1/parts/<pn>.json` | Full part detail, including `symbolIdStr` |
 | `GET /openapi.json` | OpenAPI 3.1 document for the catalogue and KiCad endpoints |
@@ -41,6 +41,13 @@ The web container runs Django's autoreloading server on port 8000 against
 Postgres on 5432 (dev credentials `partslib`/`partslib`); migrations are applied
 by `dev-entrypoint.sh` on every start. Source is bind-mounted, so edits reload
 without a rebuild.
+
+On the workspace machine the stack's lifetime belongs to a `partslib.service`
+systemd user service, which brings it up at boot. Start, stop and restart it
+with `systemctl --user` rather than `podman compose`: the unit only records what
+its own `up -d`/`down` did, so a hand-run `podman compose stop` leaves it
+reporting a stale state. `just serve` still works, but the unit is what keeps
+the catalogue up.
 
 `bindings/` holds ready-made `.kicad_httplib` files: `benri-projects-parts`
 points at `host.containers.internal:8000` for the KiCad dev container, and
@@ -75,6 +82,10 @@ not through KiCad's protocol:
 | `/regulator/list` | `GET` |
 | `/regulator/filter` | `POST` |
 | `/regulator/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
+| `/inductor/add` | `POST` — validate and create |
+| `/inductor/list` | `GET` |
+| `/inductor/filter` | `POST` |
+| `/inductor/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
 | `/part/add` | `POST` — create a part with only the shared fields |
 | `/part/list` | `GET` |
 | `/part/filter` | `POST` |
@@ -84,20 +95,23 @@ not through KiCad's protocol:
 The `part` endpoints operate on the fields shared by every part type (`pn`,
 `mfn`, `mfn_pn`, `value`, `datasheet`, `description`, `schematic`, `footprint`,
 `source`) and return a read-only `type` discriminator of `part`, `resistor`,
-`capacitor`, `microcontroller` or `regulator`. Category `4` of the KiCad library
-lists the parts whose type is `part`, so a part with no type-specific library
-still turns up in the Symbol Chooser. Creating a typed part goes through
-`/resistor/add`, `/capacitor/add`, `/microcontroller/add` or `/regulator/add` so
-its child row is written too. `part` can still read, patch and delete a typed
-part, and `part/filter` accepts `"type"`.
+`capacitor`, `microcontroller`, `regulator` or `inductor`. Category `4` of the
+KiCad library lists the parts whose type is `part`, so a part with no
+type-specific library still turns up in the Symbol Chooser. Creating a typed
+part goes through `/resistor/add`, `/capacitor/add`, `/microcontroller/add`,
+`/regulator/add` or `/inductor/add` so its child row is written too. `part` can
+still read, patch and delete a typed part, and `part/filter` accepts `"type"`.
 
 For `/resistor/...`, `value` accepts strings such as `"10k"`, `"4.7k"` or
 `"0R"` and is stored in ohms. Capacitors use `capacitance_f`, which accepts
-strings such as `"100n"` or `"4.7u"` and is stored in farads; a raw `/part`
-payload takes a number for `value` because the base column has no unit of its
-own. `peripherals` entries for ADC and DAC also require `precision_bits`.
-Voltages are in volts, currents in amps, efficiency in percent and switching
-frequency in hertz. Field lists are in `/openapi.json`. `schematic` and
+strings such as `"100n"` or `"4.7u"` and is stored in farads; inductors use
+`inductance_h`, which accepts strings such as `"2.2u"` or `"10n"` and is stored
+in henries. A raw `/part` payload takes a number for `value` because the base
+column has no unit of its own. `peripherals` entries for ADC and DAC also
+require `precision_bits`. Voltages are in volts, currents in amps, efficiency
+in percent, switching frequency in hertz, DC resistance in ohms and
+temperatures in degrees Celsius. Field lists are in `/openapi.json`.
+`schematic` and
 `footprint` are validated against the KiCad libraries named by
 `KICAD_SYMBOL_LIBRARY`, `KICAD_FOOTPRINT_LIBRARY` and `KICAD_LIBRARY`, so a
 part cannot reference a symbol that does not exist.
@@ -123,7 +137,7 @@ See `cli/README.md` for the full command set, payload sources and exit codes.
 tools instead of shell commands. It exposes `part_add`, `part_list`,
 `part_filter`, `part_get`, `part_update`, `part_replace`, `part_delete` and the
 three `kicad_*` payload readers. `kind` selects `part`, `resistor`,
-`capacitor`, `microcontroller` or `regulator`.
+`capacitor`, `microcontroller`, `regulator` or `inductor`.
 
 ```sh
 cd mcp && uv sync

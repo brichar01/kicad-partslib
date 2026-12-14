@@ -2,8 +2,9 @@
 
 A stdio [MCP](https://modelcontextprotocol.io) server for the kicad-partslib
 catalogue. It exposes the REST API as structured tools so an agent can create,
-query, update and delete resistors, capacitors, microcontrollers, regulators and
-generic parts without shell quoting, and read the payloads KiCad will see.
+query, update and delete resistors, capacitors, microcontrollers, regulators,
+inductors and generic parts without shell quoting, and read the payloads KiCad
+will see.
 
 ## Prerequisites
 
@@ -48,7 +49,7 @@ The entry looks like this:
       "cwd": ".",
       "env": { "PARTSLIB_URL": "http://localhost:8000" },
       "exposure": "deferred",
-      "description": "Create and query resistors, capacitors, microcontrollers, regulators and generic parts in the kicad-partslib catalogue"
+      "description": "Create and query resistors, capacitors, microcontrollers, regulators, inductors and generic parts in the kicad-partslib catalogue"
     }
   }
 }
@@ -75,7 +76,8 @@ Tools are named `mcp__partslib__<tool>`. With the default `deferred` exposure,
 | `kicad_category_parts(category_id)` | `GET /kicad-api/v1/parts/category/<id>.json` |
 | `kicad_part(pn)` | `GET /kicad-api/v1/parts/<pn>.json` |
 
-`kind` is `part`, `resistor`, `capacitor`, `microcontroller` or `regulator`.
+`kind` is `part`, `resistor`, `capacitor`, `microcontroller`, `regulator` or
+`inductor`.
 `kind="part"` is the shared part:
 adding creates only the base row, listing returns every part with a `type`
 discriminator, and get/update/delete work on any part regardless of type.

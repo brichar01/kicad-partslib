@@ -85,6 +85,34 @@ def regulator_payload(**overrides: Any) -> Payload:
     return Payload(data)
 
 
+def inductor_payload(**overrides: Any) -> Payload:
+    """A valid inductor payload; ``overrides`` replace individual fields."""
+    data: dict[str, Any] = {
+        "pn": "L-NRS4018T2R2",
+        "mfn": "Taiyo Yuden",
+        "mfn_pn": "NRS4018T2R2MDGJ",
+        "inductance_h": "2.2u",
+        "tolerance_pc": 20.0,
+        "current_rated_a": 2.2,
+        "current_saturation_a": 3.0,
+        "current_temp_rise_a": 2.2,
+        "dcr_ohm": 0.0504,
+        "self_resonant_frequency_hz": 60e6,
+        "operating_temperature_min_c": -25.0,
+        "operating_temperature_max_c": 125.0,
+        "terminal_count": 2,
+        "package": "SMD 4.0 x 4.0 x 1.8 mm",
+        "series": "NRS",
+        "datasheet": "https://example.com/nrs4018.pdf",
+        "description": "2.2uH 2.2A wire-wound ferrite power inductor",
+        "schematic": "Device:L",
+        "footprint": "Inductor_SMD:L_4x4_H1.8",
+        "source": "Digi-Key 587-2890-1-ND",
+    }
+    data.update(overrides)
+    return Payload(data)
+
+
 def payload(**overrides: Any) -> Payload:
     """A valid resistor payload; ``overrides`` replace individual fields."""
     data: dict[str, Any] = {

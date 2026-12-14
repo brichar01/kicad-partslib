@@ -8,7 +8,7 @@
         "PARTSLIB_URL": "http://localhost:8000"
       },
       "exposure": "deferred",
-      "description": "Create and query resistors, capacitors, microcontrollers and generic parts in the kicad-partslib catalogue"
+      "description": "Create and query resistors, capacitors, microcontrollers, regulators, inductors and generic parts in the kicad-partslib catalogue"
     }
   }
 }

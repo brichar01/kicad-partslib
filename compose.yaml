@@ -7,6 +7,7 @@ services:
   db:
     image: docker.io/library/postgres:17-alpine
     container_name: partslib-db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: partslib
       POSTGRES_USER: partslib
@@ -27,6 +28,7 @@ services:
       context: .
       dockerfile: Containerfile
     container_name: partslib-web
+    restart: unless-stopped
     environment:
       POSTGRES_DB: partslib
       POSTGRES_USER: partslib

@@ -1,12 +1,12 @@
 """Queries and CRUD for generic parts.
 
 A part row carries the fields shared by every part type. Resistors,
-capacitors, microcontrollers and regulators add a one-to-one child row for
-their own attributes; this service only touches the shared ``Part`` fields, so
-it can inspect, edit or delete a part of any type. Use
+capacitors, microcontrollers, regulators and inductors add a one-to-one child
+row for their own attributes; this service only touches the shared ``Part``
+fields, so it can inspect, edit or delete a part of any type. Use
 :mod:`services.resistor_service`, :mod:`services.capacitor_service`,
-:mod:`services.microcontroller_service` or :mod:`services.regulator_service` to
-create a typed part.
+:mod:`services.microcontroller_service`, :mod:`services.regulator_service` or
+:mod:`services.inductor_service` to create a typed part.
 """
 
 from __future__ import annotations
@@ -44,7 +44,14 @@ PART_FIELDS = (
 )
 
 #: Part type discriminator as returned by :func:`part_response`.
-PART_TYPES = ("part", "resistor", "capacitor", "microcontroller", "regulator")
+PART_TYPES = (
+    "part",
+    "resistor",
+    "capacitor",
+    "microcontroller",
+    "regulator",
+    "inductor",
+)
 
 
 class DuplicatePartNumber(ValidationError):
@@ -93,8 +100,8 @@ def clean_part_payload(
                 "type": [
                     (
                         "Part type is read-only; use the resistor, capacitor, "
-                        "microcontroller or regulator endpoint to create a typed "
-                        "part."
+                        "microcontroller, regulator or inductor endpoint to "
+                        "create a typed part."
                     )
                 ]
             }
@@ -136,6 +143,8 @@ def part_type(part: Part) -> str:
         return "microcontroller"
     if hasattr(part, "regulator"):
         return "regulator"
+    if hasattr(part, "inductor"):
+        return "inductor"
     return "part"
 
 
@@ -148,11 +157,14 @@ def _filter_by_type(queryset: QuerySet[Part], part_type_name: str) -> QuerySet[P
         return queryset.filter(microcontroller__isnull=False)
     if part_type_name == "regulator":
         return queryset.filter(regulator__isnull=False)
+    if part_type_name == "inductor":
+        return queryset.filter(inductor__isnull=False)
     return queryset.filter(
         resistor__isnull=True,
         capacitor__isnull=True,
         microcontroller__isnull=True,
         regulator__isnull=True,
+        inductor__isnull=True,
     )
 
 
