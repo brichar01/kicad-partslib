@@ -4,9 +4,15 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from parts.models import Capacitor, Part, Resistor
-from parts.tests.factories import capacitor_payload, payload, regulator_payload
+from parts.tests.factories import (
+    capacitor_payload,
+    connector_payload,
+    payload,
+    regulator_payload,
+)
 from services import (
     capacitor_service,
+    connector_service,
     part_service,
     regulator_service,
     resistor_service,
@@ -101,6 +107,7 @@ class QueryPartTests(TestCase):
 
     def test_part_type_discriminates(self) -> None:
         regulator_service.create_regulator(regulator_payload(pn="U-A"))
+        connector_service.create_connector(connector_payload(pn="J-A"))
 
         self.assertEqual(part_service.part_type(part_service.get_part("P-A")), "part")
         self.assertEqual(
@@ -111,6 +118,9 @@ class QueryPartTests(TestCase):
         )
         self.assertEqual(
             part_service.part_type(part_service.get_part("U-A")), "regulator"
+        )
+        self.assertEqual(
+            part_service.part_type(part_service.get_part("J-A")), "connector"
         )
 
 
@@ -155,6 +165,21 @@ class FilterPartTests(TestCase):
                 for part in part_service.filter_parts(Payload({"type": "regulator"}))
             ],
             ["U-A"],
+        )
+        self.assertEqual(
+            [part.pn for part in part_service.filter_parts(Payload({"type": "part"}))],
+            ["P-A"],
+        )
+
+    def test_filters_by_connector_type(self) -> None:
+        connector_service.create_connector(connector_payload(pn="J-A"))
+
+        self.assertEqual(
+            [
+                part.pn
+                for part in part_service.filter_parts(Payload({"type": "connector"}))
+            ],
+            ["J-A"],
         )
         self.assertEqual(
             [part.pn for part in part_service.filter_parts(Payload({"type": "part"}))],

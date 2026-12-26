@@ -2,7 +2,7 @@
 
 Django and Postgres service that serves a KiCad HTTP symbol library (a
 "database library") from resistor, capacitor, microcontroller, regulator,
-inductor and generic part catalogues.
+inductor, connector and generic part catalogues.
 KiCad polls the API for a category list, part summaries and part details; each
 part resolves back to the symbol in the local `benri-projects` library.
 
@@ -11,7 +11,7 @@ part resolves back to the symbol in the local `benri-projects` library.
 | Endpoint | Payload |
 | --- | --- |
 | `GET /kicad-api/v1/` | `{"categories": "", "parts": ""}` — the keys KiCad validates |
-| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*, `5` = *Regulators*, `6` = *Inductors*) |
+| `GET /kicad-api/v1/categories.json` | Categories, each one a library in the Symbol Chooser (category `1` = *Resistors*, `2` = *Capacitors*, `3` = *Microcontrollers*, `4` = *Parts*, `5` = *Regulators*, `6` = *Inductors*, `7` = *Connectors*) |
 | `GET /kicad-api/v1/parts/category/1.json` | One summary per part: `id`, `name`, `description`, `symbolIdStr`, `footprint_filters`, `fields` |
 | `GET /kicad-api/v1/parts/<pn>.json` | Full part detail, including `symbolIdStr` |
 | `GET /openapi.json` | OpenAPI 3.1 document for the catalogue and KiCad endpoints |
@@ -86,6 +86,10 @@ not through KiCad's protocol:
 | `/inductor/list` | `GET` |
 | `/inductor/filter` | `POST` |
 | `/inductor/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
+| `/connector/add` | `POST` — validate and create |
+| `/connector/list` | `GET` |
+| `/connector/filter` | `POST` |
+| `/connector/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
 | `/part/add` | `POST` — create a part with only the shared fields |
 | `/part/list` | `GET` |
 | `/part/filter` | `POST` |
@@ -95,11 +99,13 @@ not through KiCad's protocol:
 The `part` endpoints operate on the fields shared by every part type (`pn`,
 `mfn`, `mfn_pn`, `value`, `datasheet`, `description`, `schematic`, `footprint`,
 `source`) and return a read-only `type` discriminator of `part`, `resistor`,
-`capacitor`, `microcontroller`, `regulator` or `inductor`. Category `4` of the
+`capacitor`, `microcontroller`, `regulator`, `inductor` or `connector`.
+Category `4` of the
 KiCad library lists the parts whose type is `part`, so a part with no
 type-specific library still turns up in the Symbol Chooser. Creating a typed
 part goes through `/resistor/add`, `/capacitor/add`, `/microcontroller/add`,
-`/regulator/add` or `/inductor/add` so its child row is written too. `part` can
+`/regulator/add`, `/inductor/add` or `/connector/add` so its child row is
+written too. `part` can
 still read, patch and delete a typed part, and `part/filter` accepts `"type"`.
 
 For `/resistor/...`, `value` accepts strings such as `"10k"`, `"4.7k"` or
@@ -109,8 +115,11 @@ strings such as `"100n"` or `"4.7u"` and is stored in farads; inductors use
 in henries. A raw `/part` payload takes a number for `value` because the base
 column has no unit of its own. `peripherals` entries for ADC and DAC also
 require `precision_bits`. Voltages are in volts, currents in amps, efficiency
-in percent, switching frequency in hertz, DC resistance in ohms and
-temperatures in degrees Celsius. Field lists are in `/openapi.json`.
+in percent, switching frequency in hertz, DC resistance in ohms, connector
+pitch in millimetres and temperatures in degrees Celsius. Connector `family`,
+`mounting` and `orientation` are upper-cased and checked against the house
+vocabularies, and `positions` must be a multiple of `rows`. Field lists are in
+`/openapi.json`.
 `schematic` and
 `footprint` are validated against the KiCad libraries named by
 `KICAD_SYMBOL_LIBRARY`, `KICAD_FOOTPRINT_LIBRARY` and `KICAD_LIBRARY`, so a
@@ -137,7 +146,7 @@ See `cli/README.md` for the full command set, payload sources and exit codes.
 tools instead of shell commands. It exposes `part_add`, `part_list`,
 `part_filter`, `part_get`, `part_update`, `part_replace`, `part_delete` and the
 three `kicad_*` payload readers. `kind` selects `part`, `resistor`,
-`capacitor`, `microcontroller`, `regulator` or `inductor`.
+`capacitor`, `microcontroller`, `regulator`, `inductor` or `connector`.
 
 ```sh
 cd mcp && uv sync

@@ -2,7 +2,7 @@
 // Thin REST client for the kicad-partslib catalogue API.
 //
 // The Django service exposes resistor, capacitor, microcontroller, regulator,
-// inductor and generic part CRUD APIs plus the KiCad HTTP library endpoints. This script is dependency-free so an
+// inductor, connector and generic part CRUD APIs plus the KiCad HTTP library endpoints. This script is dependency-free so an
 // agent (or a person) can add and inspect parts from a shell without a browser
 // or an installed SDK. Every command prints JSON on stdout and exits non-zero
 // on failure, which makes it safe to call from codemode's bash tool.
@@ -18,6 +18,7 @@ const RESOURCES = new Set([
   "microcontroller",
   "regulator",
   "inductor",
+  "connector",
 ]);
 
 const HELP = `partslib ${VERSION} - catalogue client for kicad-partslib
@@ -34,6 +35,7 @@ Resources:
               microcontrollers, including processor/memory/peripherals
   regulator   regulators, including topology/voltage/current/efficiency
   inductor    inductors, including inductance/current/DC resistance
+  connector   connectors, including family/positions/pitch/mating part
 
 Commands for every resource:
   add [json]              create a part
@@ -227,7 +229,7 @@ function requireArgument(positional, index, usage) {
 async function resourceCommand(resource, command, positional, options) {
   if (!RESOURCES.has(resource)) {
     throw new Error(
-      `unknown resource ${resource}; expected part, resistor, capacitor, microcontroller, regulator or inductor`,
+      `unknown resource ${resource}; expected part, resistor, capacitor, microcontroller, regulator, inductor or connector`,
     );
   }
 

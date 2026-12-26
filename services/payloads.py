@@ -15,7 +15,7 @@ from django.db.models import Model
 
 from parts.validators.part import clean_non_empty_string, is_integer, is_number
 
-FieldKind = Literal["string", "number", "integer", "array"]
+FieldKind = Literal["string", "number", "integer", "boolean", "array"]
 Validator = Callable[[object], None]
 
 
@@ -129,6 +129,16 @@ def number(validator: Validator) -> Cleaner:
         return float(value)
 
     return Cleaner("number", clean)
+
+
+def flag() -> Cleaner:
+    def clean(value: object) -> object:
+        if not isinstance(value, bool):
+            raise ValidationError("Must be true or false.", code="invalid")
+
+        return value
+
+    return Cleaner("boolean", clean)
 
 
 def whole_number(validator: Validator) -> Cleaner:

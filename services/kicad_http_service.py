@@ -10,7 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from parts.models import Capacitor, Inductor, Microcontroller, Part, Regulator, Resistor
+from parts.models import (
+    Capacitor,
+    Connector,
+    Inductor,
+    Microcontroller,
+    Part,
+    Regulator,
+    Resistor,
+)
 from parts.validators.capacitor import format_capacitance
 from parts.validators.inductor import format_inductance
 from parts.validators.microcontroller import format_peripherals
@@ -22,6 +30,7 @@ MICROCONTROLLER_CATEGORY_ID = "3"
 PART_CATEGORY_ID = "4"
 REGULATOR_CATEGORY_ID = "5"
 INDUCTOR_CATEGORY_ID = "6"
+CONNECTOR_CATEGORY_ID = "7"
 
 CATEGORIES: dict[str, dict[str, str]] = {
     RESISTOR_CATEGORY_ID: {
@@ -48,6 +57,10 @@ CATEGORIES: dict[str, dict[str, str]] = {
         "name": "Inductors",
         "description": "Inductors from the part library",
     },
+    CONNECTOR_CATEGORY_ID: {
+        "name": "Connectors",
+        "description": "Connectors from the part library",
+    },
 }
 
 #: Category id -> loader for the parts belonging to it.
@@ -62,10 +75,12 @@ _CATEGORY_PARTS: dict[str, Callable[[], list[Part]]] = {
             microcontroller__isnull=True,
             regulator__isnull=True,
             inductor__isnull=True,
+            connector__isnull=True,
         ).order_by("pn")
     ),
     REGULATOR_CATEGORY_ID: lambda: list(Regulator.objects.order_by("pn")),
     INDUCTOR_CATEGORY_ID: lambda: list(Inductor.objects.order_by("pn")),
+    CONNECTOR_CATEGORY_ID: lambda: list(Connector.objects.order_by("pn")),
 }
 
 
@@ -114,6 +129,10 @@ def part(pn: str) -> dict[str, object] | None:
     inductor = Inductor.objects.filter(pk=pn).first()
     if inductor is not None:
         return part_summary(inductor)
+
+    connector = Connector.objects.filter(pk=pn).first()
+    if connector is not None:
+        return part_summary(connector)
 
     generic = Part.objects.filter(pk=pn).first()
     if generic is not None:
@@ -165,6 +184,9 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
     elif isinstance(part, Inductor):
         value = format_inductance(part.inductance_h)
         reference = "L"
+    elif isinstance(part, Connector):
+        value = part.mfn_pn or part.pn
+        reference = "J"
     elif isinstance(part, Resistor):
         value = format_resistance(part.value)
         reference = "R"
@@ -241,6 +263,31 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
             ("terminal_count", part.terminal_count),
             ("package", part.package),
             ("series", part.series),
+        )
+    elif isinstance(part, Connector):
+        optional += (
+            ("family", part.family),
+            ("positions", part.positions),
+            ("rows", part.rows),
+            ("levels", part.levels),
+            ("pitch_mm", part.pitch_mm),
+            ("mounting", part.mounting),
+            ("orientation", part.orientation),
+            ("current_a", part.current_a),
+            ("voltage_v", part.voltage_v),
+            ("contact_finish", part.contact_finish),
+            ("mating_cycles", part.mating_cycles),
+            ("operating_temperature_min_c", part.operating_temperature_min_c),
+            ("operating_temperature_max_c", part.operating_temperature_max_c),
+            ("wire_gauge_min_awg", part.wire_gauge_min_awg),
+            ("wire_gauge_max_awg", part.wire_gauge_max_awg),
+            ("wire_termination", part.wire_termination),
+            ("locking", part.locking),
+            ("shielded", part.shielded),
+            ("ip_rating", part.ip_rating),
+            ("series", part.series),
+            ("package", part.package),
+            ("mating_pn", part.mating_pn),
         )
 
     for name, value in optional:

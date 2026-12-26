@@ -34,9 +34,9 @@ partslib schema
 ```
 
 Resources are `part` (the fields shared by every part type), `resistor`,
-`capacitor`, `microcontroller`, `regulator` and `inductor`. Each resource
-supports `add`, `list`, `filter`, `get`, `update` (PATCH), `replace` (PUT) and
-`delete`.
+`capacitor`, `microcontroller`, `regulator`, `inductor` and `connector`. Each
+resource supports `add`, `list`, `filter`, `get`, `update` (PATCH), `replace`
+(PUT) and `delete`.
 
 ```sh
 # Add a microcontroller.
@@ -89,10 +89,10 @@ partslib schema > openapi.json
 ```
 
 Add a typed part through `resistor`, `capacitor`, `microcontroller`,
-`regulator` or `inductor`, not through `part`: `part add` creates only the
-shared `Part` row,
+`regulator`, `inductor` or `connector`, not through `part`: `part add` creates
+only the shared `Part` row,
 and the `type` field is read-only. Use `part` for symbols that have no typed
-child row (ICs, connectors and so on), or to inspect and edit the shared fields
+child row (ICs, diodes and so on), or to inspect and edit the shared fields
 of any part.
 
 ### Payload sources

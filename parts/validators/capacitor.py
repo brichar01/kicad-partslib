@@ -24,8 +24,19 @@ _MULTIPLIERS = {
 #: Engineering suffixes used when formatting a capacitance, largest first.
 _FORMAT_SUFFIXES = (("m", 1e-3), ("u", 1e-6), ("n", 1e-9), ("p", 1e-12))
 
-#: Dielectrics catalogued by the house library.
-DIELECTRICS = ("C0G", "NP0", "X5R", "X7R", "X8R", "Y5V", "Z5U")
+#: Dielectrics catalogued by the house library: the ceramic classes, then the
+#: capacitor types the house rules name alongside them.
+DIELECTRICS = (
+    "C0G",
+    "NP0",
+    "X5R",
+    "X7R",
+    "X8R",
+    "Y5V",
+    "Z5U",
+    "ELECTROLYTIC",
+    "TANTALUM",
+)
 
 
 def capacitance_value_validator(value: object) -> None:

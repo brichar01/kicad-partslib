@@ -10,9 +10,18 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from parts.models import Capacitor, Inductor, Microcontroller, Part, Regulator, Resistor
+from parts.models import (
+    Capacitor,
+    Connector,
+    Inductor,
+    Microcontroller,
+    Part,
+    Regulator,
+    Resistor,
+)
 from services import (
     capacitor_service,
+    connector_service,
     inductor_service,
     microcontroller_service,
     part_service,
@@ -133,6 +142,24 @@ INDUCTOR = Resource(
     serialise=lambda model: inductor_service.inductor_data(cast(Inductor, model)),
 )
 
+CONNECTOR = Resource(
+    name="connector",
+    key="connector",
+    list_key="connectors",
+    missing=Connector.DoesNotExist,
+    fields=connector_service.CONNECTOR_FIELDS,
+    response=connector_service.ConnectorResponse,
+    create=connector_service.create_connector,
+    list=connector_service.list_connectors,
+    filter=connector_service.filter_connectors,
+    get=connector_service.get_connector,
+    update=lambda pn, payload, partial: connector_service.update_connector(
+        pn, payload, partial=partial
+    ),
+    delete=connector_service.delete_connector,
+    serialise=lambda model: connector_service.connector_data(cast(Connector, model)),
+)
+
 PART = Resource(
     name="part",
     key="part",
@@ -151,4 +178,4 @@ PART = Resource(
     serialise=lambda model: part_service.part_data(cast(Part, model)),
 )
 
-RESOURCES = (RESISTOR, CAPACITOR, MICROCONTROLLER, REGULATOR, INDUCTOR, PART)
+RESOURCES = (RESISTOR, CAPACITOR, MICROCONTROLLER, REGULATOR, INDUCTOR, CONNECTOR, PART)

@@ -113,6 +113,40 @@ def inductor_payload(**overrides: Any) -> Payload:
     return Payload(data)
 
 
+def connector_payload(**overrides: Any) -> Payload:
+    """A valid connector payload; ``overrides`` replace individual fields."""
+    data: dict[str, Any] = {
+        "pn": "3220-10-0300-00",
+        "mfn": "CnC Tech",
+        "mfn_pn": "3220-10-0300-00",
+        "datasheet": "https://www.cnctech.us/pdfs/3220-XX-0300-00_.pdf",
+        "description": "Box header, 10 pin, 1.27 mm pitch, SMT, shrouded, keyed",
+        "schematic": "Connector_Generic:Conn_02x05_Odd_Even",
+        "footprint": "Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD",
+        "source": "Digi-Key 1175-1629-ND",
+        "family": "HEADER",
+        "positions": 10,
+        "rows": 2,
+        "levels": 1,
+        "pitch_mm": 1.27,
+        "mounting": "SMT",
+        "orientation": "STRAIGHT",
+        "current_a": 1.0,
+        "voltage_v": 50.0,
+        "contact_finish": "gold",
+        "mating_cycles": 500,
+        "operating_temperature_min_c": -40.0,
+        "operating_temperature_max_c": 105.0,
+        "locking": "push-pull",
+        "shielded": False,
+        "series": "CNC 3220",
+        "package": "Box header 2x5, 12.70 x 5.50 x 5.30 mm",
+        "mating_pn": "32.30-XX-0101-00",
+    }
+    data.update(overrides)
+    return Payload(data)
+
+
 def payload(**overrides: Any) -> Payload:
     """A valid resistor payload; ``overrides`` replace individual fields."""
     data: dict[str, Any] = {

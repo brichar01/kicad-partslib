@@ -3,6 +3,7 @@ from django.test import TestCase
 from parts.models import Resistor
 from parts.tests.factories import (
     capacitor_payload,
+    connector_payload,
     inductor_payload,
     microcontroller_payload,
     payload,
@@ -10,6 +11,7 @@ from parts.tests.factories import (
 )
 from services import (
     capacitor_service,
+    connector_service,
     inductor_service,
     kicad_http_service,
     microcontroller_service,
@@ -28,13 +30,13 @@ class KiCadRootTests(TestCase):
 
 
 class KiCadCategoriesTests(TestCase):
-    def test_categories_are_the_six_libraries(self) -> None:
+    def test_categories_are_the_seven_libraries(self) -> None:
         response = self.client.get("/kicad-api/v1/categories.json")
         self.assertEqual(response.status_code, 200)
         categories = response.json()
         self.assertEqual(
             [category["id"] for category in categories],
-            ["1", "2", "3", "4", "5", "6"],
+            ["1", "2", "3", "4", "5", "6", "7"],
         )
         self.assertEqual(categories[0]["name"], "Resistors")
         self.assertEqual(categories[1]["name"], "Capacitors")
@@ -42,6 +44,7 @@ class KiCadCategoriesTests(TestCase):
         self.assertEqual(categories[3]["name"], "Parts")
         self.assertEqual(categories[4]["name"], "Regulators")
         self.assertEqual(categories[5]["name"], "Inductors")
+        self.assertEqual(categories[6]["name"], "Connectors")
 
 
 class KiCadCategoryPartsTests(TestCase):
@@ -196,6 +199,50 @@ class KiCadInductorCategoryTests(TestCase):
 
     def test_every_value_is_a_string(self) -> None:
         parts = self.client.get("/kicad-api/v1/parts/category/6.json").json()
+        for field in parts[0]["fields"].values():
+            for value in field.values():
+                self.assertIsInstance(value, str)
+
+
+class KiCadConnectorCategoryTests(TestCase):
+    def setUp(self) -> None:
+        connector_service.create_connector(connector_payload())
+
+    def test_lists_connectors(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/category/7.json")
+        self.assertEqual(response.status_code, 200)
+        parts = response.json()
+        self.assertEqual([part["id"] for part in parts], ["3220-10-0300-00"])
+
+    def test_connector_fields(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/7.json").json()
+        fields = parts[0]["fields"]
+
+        self.assertEqual(fields["value"], {"value": "3220-10-0300-00"})
+        self.assertEqual(fields["reference"], {"value": "J"})
+        self.assertEqual(fields["family"], {"value": "HEADER", "visible": "False"})
+        self.assertEqual(fields["positions"], {"value": "10", "visible": "False"})
+        self.assertEqual(fields["pitch_mm"], {"value": "1.27", "visible": "False"})
+        self.assertEqual(
+            fields["mating_pn"], {"value": "32.30-XX-0101-00", "visible": "False"}
+        )
+        self.assertEqual(
+            parts[0]["footprint_filters"],
+            ["Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD"],
+        )
+
+    def test_connector_is_not_a_generic_part(self) -> None:
+        part_service.create_part(Payload({"pn": "P-CONN"}))
+        parts = self.client.get("/kicad-api/v1/parts/category/4.json").json()
+        self.assertEqual([part["id"] for part in parts], ["P-CONN"])
+
+    def test_part_detail_lookup(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/3220-10-0300-00.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["fields"]["family"]["value"], "HEADER")
+
+    def test_every_value_is_a_string(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/7.json").json()
         for field in parts[0]["fields"].values():
             for value in field.values():
                 self.assertIsInstance(value, str)

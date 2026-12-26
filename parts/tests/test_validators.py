@@ -157,7 +157,7 @@ class CapacitorValueTests(SimpleTestCase):
                 capacitor_validators.voltage_v_validator(value)
 
     def test_dielectric_names(self) -> None:
-        for value in ("C0G", "X7R", " x5r "):
+        for value in ("C0G", "X7R", " x5r ", "electrolytic", "TANTALUM"):
             with self.subTest(value=value):
                 capacitor_validators.dielectric_validator(value)
         for value in ("X9R", "", None, 7):
