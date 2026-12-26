@@ -30,14 +30,21 @@ from parts.validators.connector import (
     temperature_c_validator,
     voltage_v_validator,
 )
-from parts.validators.part import footprint_validator, schematic_validator
+from parts.validators.part import (
+    RULES,
+    constraints_validator,
+    footprint_validator,
+    schematic_validator,
+)
 from services.payloads import (
     Field,
     Payload,
+    choice,
     clean_filter,
     clean_payload,
     flag,
     full_clean,
+    json_object,
     number,
     optional_text,
     required_upper_text,
@@ -51,7 +58,9 @@ CONNECTOR_FIELDS = (
     Field("mfn", text(), required=True),
     Field("mfn_pn", text(), required=True),
     Field("datasheet", text(), required=True),
-    Field("description", text(), required=True),
+    Field("notes", optional_text()),
+    Field("rule", choice(*RULES)),
+    Field("constraints", json_object(constraints_validator)),
     Field("schematic", text(schematic_validator), required=True),
     Field("footprint", optional_text(footprint_validator)),
     Field("source", optional_text()),
@@ -109,6 +118,9 @@ class ConnectorResponse:
     mating_pn: str
     datasheet: str
     description: str
+    notes: str
+    rule: str
+    constraints: dict[str, object]
     schematic: str
     footprint: str
     source: str
@@ -142,7 +154,10 @@ def connector_response(connector: Connector) -> ConnectorResponse:
         package=connector.package,
         mating_pn=connector.mating_pn,
         datasheet=connector.datasheet,
-        description=connector.description,
+        description=connector.description(),
+        notes=connector.notes,
+        rule=connector.rule,
+        constraints=connector.constraints,
         schematic=connector.schematic,
         footprint=connector.footprint,
         source=connector.source,

@@ -65,3 +65,31 @@ def temperature_coef_ppm_validator(value: object) -> None:
             "temperature_coef_ppm must be greater than 0.",
             code="invalid_temperature_coef",
         )
+
+
+#: Resistor constructions catalogued by the house library: the technology
+#: classes that may not stand in for one another.
+CONSTRUCTIONS = (
+    "THICK_FILM",
+    "THIN_FILM",
+    "METAL_FILM",
+    "METAL_OXIDE",
+    "WIREWOUND",
+    "CURRENT_SENSE",
+    "ANTI_SURGE",
+    "HIGH_VOLTAGE",
+)
+
+
+def construction_validator(value: object) -> None:
+    if not isinstance(value, str) or value.strip().upper() not in CONSTRUCTIONS:
+        raise ValidationError(
+            f"{value!r} is not a known resistor construction "
+            f"(expected one of {', '.join(CONSTRUCTIONS)}).",
+            code="unknown_construction",
+        )
+
+
+def package_validator(value: object) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("Must be a non-empty string.", code="empty")

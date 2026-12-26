@@ -154,7 +154,7 @@ def part_summary(part: Part) -> dict[str, object]:
         "id": part.pn,
         "name": part.pn,
         "symbolIdStr": part.schematic,
-        "description": part.description,
+        "description": part.description(),
         "footprint_filters": _footprint_filters(part),
         "fields": _fields(part),
     }
@@ -206,7 +206,7 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
         ("pn", part.pn),
         ("mfn", part.mfn),
         ("mfn_pn", part.mfn_pn),
-        ("description", part.description),
+        ("description", part.description()),
         ("source", part.source),
     )
     if isinstance(part, Capacitor):
@@ -215,12 +215,21 @@ def _fields(part: Part) -> dict[str, dict[str, str]]:
             ("tolerance_pc", part.tolerance_pc),
             ("capacitor_type", part.dielectric),
             ("series", part.series),
+            ("package", part.package),
+            ("esr_ohm", part.esr_ohm),
+            ("height_mm", part.height_mm),
+            ("ripple_current_a", part.ripple_current_a),
+            ("endurance_hours", part.endurance_hours),
+            ("operating_temperature_min_c", part.operating_temperature_min_c),
+            ("operating_temperature_max_c", part.operating_temperature_max_c),
         )
     elif isinstance(part, Resistor):
         optional += (
             ("power_w", part.power_w),
             ("tolerance_pc", part.tolerance_pc),
             ("temperature_coef_ppm", part.temperature_coef_ppm),
+            ("package", part.package),
+            ("construction", part.construction),
         )
     elif isinstance(part, Microcontroller):
         optional += (

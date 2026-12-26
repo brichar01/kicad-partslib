@@ -272,10 +272,51 @@ class SerializationTests(TestCase):
                 "tolerance_pc": 10.0,
                 "dielectric": "X7R",
                 "series": "KEMET C1002 X7R",
+                "package": "0603",
+                "esr_ohm": None,
+                "height_mm": None,
+                "ripple_current_a": None,
+                "endurance_hours": None,
+                "operating_temperature_min_c": None,
+                "operating_temperature_max_c": None,
                 "datasheet": "https://example.com/c1002.pdf",
-                "description": "100nF 50V X7R 0603 ceramic capacitor",
+                "description": "CAP 100nF 50V X7R 10% 0603",
+                "notes": "100nF 50V X7R 0603 ceramic capacitor",
+                "rule": "SPEC_OK",
+                "constraints": {},
                 "schematic": "benri-projects:GENERIC_CAPACITOR",
                 "footprint": "",
                 "source": "Digi-Key 399-C0603C104K5RACTUCT-ND",
             },
         )
+
+
+class RuleTests(TestCase):
+    def test_ceramics_default_to_spec_ok(self) -> None:
+        capacitor = capacitor_service.create_capacitor(capacitor_payload())
+        self.assertEqual(capacitor.rule, "SPEC_OK")
+
+    def test_electrolytics_default_to_locked(self) -> None:
+        capacitor = capacitor_service.create_capacitor(
+            capacitor_payload(
+                pn="C-D6.3L5.5-100U-50-ELEC-20",
+                dielectric="ELECTROLYTIC",
+                capacitance_f="100u",
+            )
+        )
+        self.assertEqual(capacitor.rule, "LOCKED")
+
+    def test_rejects_an_esr_of_zero(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            capacitor_service.create_capacitor(capacitor_payload(esr_ohm=0.0))
+        self.assertIn("esr_ohm", ctx.exception.message_dict)
+
+    def test_rejects_a_max_temperature_below_the_minimum(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            capacitor_service.create_capacitor(
+                capacitor_payload(
+                    operating_temperature_min_c=105.0,
+                    operating_temperature_max_c=85.0,
+                )
+            )
+        self.assertIn("operating_temperature_max_c", ctx.exception.message_dict)

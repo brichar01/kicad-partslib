@@ -125,7 +125,6 @@ class CreateInductorTests(TestCase):
             "mfn",
             "mfn_pn",
             "datasheet",
-            "description",
             "schematic",
             "inductance_h",
             "tolerance_pc",

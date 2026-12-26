@@ -234,12 +234,47 @@ class SerializationTests(TestCase):
                 "mfn_pn": "RC0603FR-0710KL",
                 "value": 10_000.0,
                 "datasheet": "https://example.com/rc0603.pdf",
-                "description": "10k 1% 0603 resistor",
+                "description": "RES 10k 1% 1/10W 0603 thick film 100ppm/K",
+                "notes": "10k 1% 0603 resistor",
+                "rule": "SPEC_OK",
+                "constraints": {},
                 "schematic": "Device:R",
                 "footprint": "Resistor_SMD:R_0603_1608Metric",
                 "source": "https://example.com/buy/rc0603",
                 "power_w": 0.1,
                 "tolerance_pc": 1.0,
                 "temperature_coef_ppm": 100.0,
+                "package": "0603",
+                "construction": "THICK_FILM",
             },
         )
+
+
+class RuleTests(TestCase):
+    def test_thick_film_defaults_to_spec_ok(self) -> None:
+        resistor = resistor_service.create_resistor(payload())
+        self.assertEqual(resistor.rule, "SPEC_OK")
+
+    def test_other_constructions_default_to_locked(self) -> None:
+        resistor = resistor_service.create_resistor(
+            payload(construction="CURRENT_SENSE")
+        )
+        self.assertEqual(resistor.rule, "LOCKED")
+
+    def test_an_explicit_rule_wins(self) -> None:
+        resistor = resistor_service.create_resistor(payload(rule="LOCKED"))
+        self.assertEqual(resistor.rule, "LOCKED")
+
+    def test_rejects_an_unknown_rule(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            resistor_service.create_resistor(payload(rule="MAYBE"))
+        self.assertIn("rule", ctx.exception.message_dict)
+
+    def test_accepts_a_lower_case_construction(self) -> None:
+        resistor = resistor_service.create_resistor(payload(construction="thin_film"))
+        self.assertEqual(resistor.construction, "THIN_FILM")
+
+    def test_rejects_an_unknown_construction(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            resistor_service.create_resistor(payload(construction="CARBON"))
+        self.assertIn("construction", ctx.exception.message_dict)

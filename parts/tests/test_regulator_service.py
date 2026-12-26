@@ -121,7 +121,6 @@ class CreateRegulatorTests(TestCase):
             "mfn",
             "mfn_pn",
             "datasheet",
-            "description",
             "schematic",
             "footprint",
             "topology",

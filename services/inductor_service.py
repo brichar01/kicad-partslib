@@ -17,6 +17,7 @@ from parts.models import Inductor, Part
 from parts.validators.inductor import (
     current_a_validator,
     dcr_ohm_validator,
+    format_inductance,
     frequency_hz_validator,
     inductance_h_validator,
     package_validator,
@@ -25,13 +26,20 @@ from parts.validators.inductor import (
     terminal_count_validator,
     tolerance_pc_validator,
 )
-from parts.validators.part import footprint_validator, schematic_validator
+from parts.validators.part import (
+    RULES,
+    constraints_validator,
+    footprint_validator,
+    schematic_validator,
+)
 from services.payloads import (
     Field,
     Payload,
+    choice,
     clean_filter,
     clean_payload,
     full_clean,
+    json_object,
     number,
     optional_text,
     parsed_or_number,
@@ -44,13 +52,20 @@ INDUCTOR_FIELDS = (
     Field("mfn", text(), required=True),
     Field("mfn_pn", text(), required=True),
     Field("datasheet", text(), required=True),
-    Field("description", text(), required=True),
+    Field("notes", optional_text()),
+    Field("rule", choice(*RULES)),
+    Field("constraints", json_object(constraints_validator)),
     Field("schematic", text(schematic_validator), required=True),
     Field("footprint", optional_text(footprint_validator)),
     Field("source", optional_text()),
     Field(
         "inductance_h",
-        parsed_or_number(parse_inductance, inductance_h_validator, example="2.2u"),
+        parsed_or_number(
+            parse_inductance,
+            inductance_h_validator,
+            example="2.2u",
+            format=format_inductance,
+        ),
         aliases=("value",),
         required=True,
     ),
@@ -87,6 +102,9 @@ class InductorResponse:
     series: str
     datasheet: str
     description: str
+    notes: str
+    rule: str
+    constraints: dict[str, object]
     schematic: str
     footprint: str
     source: str
@@ -110,7 +128,10 @@ def inductor_response(inductor: Inductor) -> InductorResponse:
         package=inductor.package,
         series=inductor.series,
         datasheet=inductor.datasheet,
-        description=inductor.description,
+        description=inductor.description(),
+        notes=inductor.notes,
+        rule=inductor.rule,
+        constraints=inductor.constraints,
         schematic=inductor.schematic,
         footprint=inductor.footprint,
         source=inductor.source,

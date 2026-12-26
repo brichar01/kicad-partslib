@@ -16,7 +16,7 @@ class PartCreateTests(TestCase):
         response = post_json(
             self.client,
             "/part/add",
-            {"pn": "IC-1", "mfn": "TI", "description": "Buck converter"},
+            {"pn": "IC-1", "mfn": "TI", "notes": "Buck converter"},
         )
 
         self.assertEqual(response.status_code, 201)
@@ -92,7 +92,7 @@ class PartUpdateDeleteTests(TestCase):
     def test_patches_a_shared_field(self) -> None:
         response = self.client.patch(
             "/part/P-A",
-            data=json.dumps({"description": "Buck converter"}),
+            data=json.dumps({"notes": "Buck converter"}),
             content_type="application/json",
         )
 
@@ -115,7 +115,7 @@ class PartUpdateDeleteTests(TestCase):
     def test_put_replaces_the_shared_fields(self) -> None:
         response = self.client.put(
             "/part/P-A",
-            data=json.dumps({"pn": "P-A", "mfn": "Murata", "description": "Buck"}),
+            data=json.dumps({"pn": "P-A", "mfn": "Murata", "notes": "Buck"}),
             content_type="application/json",
         )
 

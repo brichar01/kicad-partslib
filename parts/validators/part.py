@@ -100,3 +100,37 @@ def footprint_validator(value: object) -> None:
             f"{value!r} is not a footprint in the {library!r} library.{_suggest(name, names)}",
             code="unknown_footprint",
         )
+
+
+#: Substitution rules a part may carry.
+RULES = ("SPEC_OK", "AVL_ONLY", "LOCKED")
+
+
+def constraints_validator(value: object) -> None:
+    """Check a constraints object: ``false`` masks a field, a scalar limits one.
+
+    ``{"tolerance_pc": false}`` takes the field out of the part's substitution
+    contract; ``{"height_mm": 1.25}`` states a limit substitutes must hold to.
+    """
+    if not isinstance(value, dict):
+        raise ValidationError(
+            "constraints must be a JSON object.", code="invalid_constraints"
+        )
+
+    for name, constraint in value.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValidationError(
+                "constraint names must be non-empty strings.",
+                code="invalid_constraints",
+            )
+
+        if constraint is False:
+            continue
+
+        if isinstance(constraint, bool) or not isinstance(
+            constraint, (str, int, float)
+        ):
+            raise ValidationError(
+                f"constraint {name!r} must be false (mask) or a number or string.",
+                code="invalid_constraints",
+            )

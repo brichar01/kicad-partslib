@@ -59,10 +59,33 @@ curl -s localhost:8000/kicad-api/v1/categories.json
 curl -s localhost:8000/kicad-api/v1/parts/category/1.json | python3 -m json.tool | head
 ```
 
+The catalogue management UI is at <http://localhost:8000/ui/> (the root
+redirects there).
+
+## Management web UI
+
+The same Django app serves a server-rendered management UI at `/ui/`, built
+from the resource table in `parts/resources.py` rather than from a separate
+front end:
+
+- `/ui/` lists every part with its type, manufacturer and description, one tab
+  per resource and a text search over part number, manufacturer and
+  description.
+- `/ui/new/<kind>/` adds a part of one resource; `/ui/<kind>/<pn>/` edits it,
+  shows validation errors inline against their fields and keeps the input, and
+  posts to `/ui/<kind>/<pn>/delete/` to delete it.
+
+Each form is generated from the resource's field table, so a new part type
+gets its page from the same row that gives it its JSON API endpoints. Numeric
+value fields that accept engineering strings (`value`, `capacitance_f`,
+`inductance_h`) are shown and parsed in that notation, `peripherals` is a JSON
+textarea, and boolean fields such as `shielded` are checkboxes. The pages need
+no build step and no extra dependencies.
+
 ## Catalogue API
 
-The parts themselves are managed through a small JSON API and the Django admin,
-not through KiCad's protocol:
+The parts themselves are managed through the web UI, a small JSON API and the
+Django admin, not through KiCad's protocol:
 
 | Endpoint | Method |
 | --- | --- |
@@ -94,11 +117,13 @@ not through KiCad's protocol:
 | `/part/list` | `GET` |
 | `/part/filter` | `POST` |
 | `/part/<pn>` | `GET`, `PUT`, `PATCH`, `DELETE` |
+| `/ui/` | `GET` — management web UI (HTML) |
 | `/admin/` | Django admin |
 
 The `part` endpoints operate on the fields shared by every part type (`pn`,
-`mfn`, `mfn_pn`, `value`, `datasheet`, `description`, `schematic`, `footprint`,
-`source`) and return a read-only `type` discriminator of `part`, `resistor`,
+`mfn`, `mfn_pn`, `value`, `datasheet`, `notes`, `rule`, `constraints`,
+`schematic`, `footprint`, `source`) and return a read-only `type` discriminator
+of `part`, `resistor`,
 `capacitor`, `microcontroller`, `regulator`, `inductor` or `connector`.
 Category `4` of the
 KiCad library lists the parts whose type is `part`, so a part with no
@@ -124,6 +149,33 @@ vocabularies, and `positions` must be a multiple of `rows`. Field lists are in
 `footprint` are validated against the KiCad libraries named by
 `KICAD_SYMBOL_LIBRARY`, `KICAD_FOOTPRINT_LIBRARY` and `KICAD_LIBRARY`, so a
 part cannot reference a symbol that does not exist.
+
+### Descriptions, rules and constraints
+
+Every part's `description` is rendered from its own properties, so it is
+deterministic and the API response, the KiCad HTTP payload and the BOM comment
+all show the same string. A plain `part` has no typed properties: it renders
+its free-text `notes`.
+
+```text
+RES 10k 1% 1/10W 0603 thick film 100ppm/K
+CAP 100nF 50V X7R 10% 0603
+CAP 1000uF 10V aluminium electrolytic 20% SMD 10 x 10.5 mm
+IND 2.2uH 20% 2.2A Isat 3A DCR 50.4mΩ SMD 4.0 x 4.0 x 1.8 mm
+REG BUCK 2.5-5.5V in 0.6-5.5V out 2A SOT-23-5
+MCU 2x ARM Cortex-M33 150MHz 640KB flash 320KB RAM 64 GPIO LQFP-100
+CONN HEADER 10P 2x5 1.27mm SMT straight 1A 50V CNC 3220
+```
+
+`mfn` and `mfn_pn` are the *anchor*: the preferred manufacturer part the record
+is written around. `rule` says how far the anchor may be substituted:
+`SPEC_OK` (any part meeting the parameters), `AVL_ONLY` (the anchor and
+approved substitutes) or `LOCKED` (the anchor part number only). It defaults to
+`SPEC_OK` for thick-film chip resistors and ceramic capacitors and to `LOCKED`
+for everything else. `constraints` either masks a field out of the substitution
+contract, `{"tolerance_pc": false}`, or states a limit substitutes must hold to,
+`{"height_mm": 1.25}`; masked fields are left out of the rendered description
+too, so a 0 Ω jumper renders as `RES 0R 0402 thick film`.
 
 ## Client CLI
 
@@ -163,7 +215,7 @@ user-level entry. See `mcp/README.md` for the tool list, result envelope and
 | Path | Contents |
 | --- | --- |
 | `config/` | Django project: settings, URLs, WSGI/ASGI entry points |
-| `parts/` | Models, the resource table (`resources.py`), views, validators, migrations, tests |
+| `parts/` | Models, the resource table (`resources.py`), JSON views, management UI (`ui_views.py`, `templates/`), validators, migrations, tests |
 | `services/` | `kicad_http_service` (KiCad payloads), the shared payload cleaner and the typed part services (CRUD and validation) |
 | `cli/` | dependency-free Node client for the catalogue API |
 | `mcp/` | stdio MCP server exposing the catalogue API as tools |

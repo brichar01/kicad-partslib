@@ -28,7 +28,7 @@ class CreatePartTests(TestCase):
                     "pn": "IC-1",
                     "mfn": "TI",
                     "mfn_pn": "TPS62130",
-                    "description": "Buck converter",
+                    "notes": "Buck converter",
                     "schematic": "Device:Regulator_Switching",
                 }
             )
@@ -210,13 +210,11 @@ class FilterPartTests(TestCase):
 
 class UpdatePartTests(TestCase):
     def setUp(self) -> None:
-        part_service.create_part(
-            Payload({"pn": "P-A", "mfn": "TI", "description": "Buck"})
-        )
+        part_service.create_part(Payload({"pn": "P-A", "mfn": "TI", "notes": "Buck"}))
 
     def test_partial_update_only_touches_given_fields(self) -> None:
-        part = part_service.update_part("P-A", Payload({"description": "Buck"}))
-        self.assertEqual(part.description, "Buck")
+        part = part_service.update_part("P-A", Payload({"notes": "Buck"}))
+        self.assertEqual(part.description(), "Buck")
         self.assertEqual(part.mfn, "TI")
 
     def test_updates_the_shared_fields_of_a_typed_part(self) -> None:
@@ -232,7 +230,7 @@ class UpdatePartTests(TestCase):
     def test_invalid_update_does_not_save(self) -> None:
         with self.assertRaises(ValidationError):
             part_service.update_part("P-A", Payload({"schematic": "Device"}))
-        self.assertEqual(part_service.get_part("P-A").description, "Buck")
+        self.assertEqual(part_service.get_part("P-A").description(), "Buck")
 
     def test_update_missing_part_raises(self) -> None:
         with self.assertRaises(Part.DoesNotExist):
@@ -266,7 +264,7 @@ class SerializationTests(TestCase):
                     "mfn_pn": "TPS62130",
                     "value": 1.0,
                     "datasheet": "https://example.com/tps62130.pdf",
-                    "description": "Buck converter",
+                    "notes": "Buck converter",
                     "schematic": "Device:Regulator_Switching",
                     "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
                     "source": "Digi-Key 296-36166-1-ND",
@@ -283,6 +281,9 @@ class SerializationTests(TestCase):
                 "value": 1.0,
                 "datasheet": "https://example.com/tps62130.pdf",
                 "description": "Buck converter",
+                "notes": "Buck converter",
+                "rule": "LOCKED",
+                "constraints": {},
                 "schematic": "Device:Regulator_Switching",
                 "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
                 "source": "Digi-Key 296-36166-1-ND",
@@ -292,3 +293,39 @@ class SerializationTests(TestCase):
     def test_typed_part_serializes_its_discriminator(self) -> None:
         resistor = resistor_service.create_resistor(payload(pn="R-A"))
         self.assertEqual(part_service.part_response(resistor).type, "resistor")
+
+
+class RuleAndConstraintsTests(TestCase):
+    def test_a_plain_part_defaults_to_locked(self) -> None:
+        part = part_service.create_part(Payload({"pn": "P-1"}))
+        self.assertEqual(part.rule, "LOCKED")
+        self.assertEqual(part.constraints, {})
+
+    def test_stores_a_constraint_limit(self) -> None:
+        part = part_service.create_part(
+            Payload({"pn": "P-1", "constraints": {"height_mm": 1.25}})
+        )
+        self.assertEqual(part.constraints, {"height_mm": 1.25})
+
+    def test_stores_a_mask(self) -> None:
+        part = part_service.create_part(
+            Payload({"pn": "P-1", "constraints": {"tolerance_pc": False}})
+        )
+        self.assertEqual(part.constraints, {"tolerance_pc": False})
+
+    def test_rejects_a_constraints_array(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            part_service.create_part(Payload({"pn": "P-1", "constraints": ["x"]}))
+        self.assertIn("constraints", ctx.exception.message_dict)
+
+    def test_rejects_a_boolean_limit(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            part_service.create_part(
+                Payload({"pn": "P-1", "constraints": {"tolerance_pc": True}})
+            )
+        self.assertIn("constraints", ctx.exception.message_dict)
+
+    def test_rejects_an_unknown_rule(self) -> None:
+        with self.assertRaises(ValidationError) as ctx:
+            part_service.create_part(Payload({"pn": "P-1", "rule": "MAYBE"}))
+        self.assertIn("rule", ctx.exception.message_dict)

@@ -61,6 +61,15 @@ class KiCadCategoryPartsTests(TestCase):
         part = parts[0]
         self.assertEqual(part["fields"]["value"], {"value": "10k"})
         self.assertEqual(
+            part["description"], "RES 10k 1% 1/10W 0603 thick film 100ppm/K"
+        )
+        self.assertEqual(
+            part["fields"]["package"], {"value": "0603", "visible": "False"}
+        )
+        self.assertEqual(
+            part["fields"]["construction"], {"value": "THICK_FILM", "visible": "False"}
+        )
+        self.assertEqual(
             part["fields"]["footprint"],
             {"value": "Resistor_SMD:R_0603_1608Metric", "visible": "False"},
         )
@@ -95,7 +104,7 @@ class KiCadPartCategoryTests(TestCase):
                     "pn": "P-BUCK",
                     "mfn": "TI",
                     "mfn_pn": "TPS62130",
-                    "description": "3A step-down converter",
+                    "notes": "3A step-down converter",
                     "schematic": "Regulator_Switching:TPS62130",
                 }
             )
@@ -312,7 +321,8 @@ class KiCadCapacitorCategoryTests(TestCase):
                 mfn_pn="C0805C475K3RACTU",
                 capacitance_f="4.7u",
                 voltage_v=25.0,
-                description="4.7uF 25V X7R 0805 ceramic capacitor",
+                package="0805",
+                notes="4.7uF 25V X7R 0805 ceramic capacitor",
             )
         )
         capacitor_service.create_capacitor(
@@ -350,6 +360,18 @@ class KiCadCapacitorCategoryTests(TestCase):
         response = self.client.get("/kicad-api/v1/parts/C-0805-4U7-25-X7R-10.json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["fields"]["value"], {"value": "4.7u"})
+
+    def test_description_is_rendered_from_the_parameters(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/C-0805-4U7-25-X7R-10.json")
+        self.assertEqual(response.json()["description"], "CAP 4.7uF 25V X7R 10% 0805")
+
+    def test_carries_the_generalisation_parameters(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/2.json").json()
+        fields = parts[0]["fields"]
+
+        self.assertEqual(fields["package"], {"value": "0603", "visible": "False"})
+        self.assertNotIn("esr_ohm", fields)
+        self.assertNotIn("endurance_hours", fields)
 
 
 class KiCadMicrocontrollerCategoryTests(TestCase):

@@ -1,5 +1,6 @@
 from django.db import models
 
+from parts.descriptions import describe_microcontroller
 from parts.models.part import Part
 from parts.validators.microcontroller import (
     gpio_count_validator,
@@ -78,6 +79,9 @@ class Microcontroller(Part):
         help_text="Peripheral array: ADC and DAC entries carry precision_bits",
         validators=[peripherals_validator],
     )
+
+    def description(self) -> str:
+        return describe_microcontroller(self)
 
     def __str__(self) -> str:
         return self.pn

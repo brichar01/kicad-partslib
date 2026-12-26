@@ -12,7 +12,12 @@ from dataclasses import asdict, dataclass
 from django.db import transaction
 
 from parts.models import Part, Regulator
-from parts.validators.part import footprint_validator, schematic_validator
+from parts.validators.part import (
+    RULES,
+    constraints_validator,
+    footprint_validator,
+    schematic_validator,
+)
 from parts.validators.regulator import (
     current_a_validator,
     dropout_voltage_v_validator,
@@ -27,9 +32,11 @@ from parts.validators.regulator import (
 from services.payloads import (
     Field,
     Payload,
+    choice,
     clean_filter,
     clean_payload,
     full_clean,
+    json_object,
     number,
     optional_text,
     required_upper_text,
@@ -42,7 +49,9 @@ REGULATOR_FIELDS = (
     Field("mfn", text(), required=True),
     Field("mfn_pn", text(), required=True),
     Field("datasheet", text(), required=True),
-    Field("description", text(), required=True),
+    Field("notes", optional_text()),
+    Field("rule", choice(*RULES)),
+    Field("constraints", json_object(constraints_validator)),
     Field("schematic", text(schematic_validator), required=True),
     Field("footprint", text(footprint_validator), required=True),
     Field("source", optional_text()),
@@ -80,6 +89,9 @@ class RegulatorResponse:
     package: str
     datasheet: str
     description: str
+    notes: str
+    rule: str
+    constraints: dict[str, object]
     schematic: str
     footprint: str
     source: str
@@ -103,7 +115,10 @@ def regulator_response(regulator: Regulator) -> RegulatorResponse:
         output_count=regulator.output_count,
         package=regulator.package,
         datasheet=regulator.datasheet,
-        description=regulator.description,
+        description=regulator.description(),
+        notes=regulator.notes,
+        rule=regulator.rule,
+        constraints=regulator.constraints,
         schematic=regulator.schematic,
         footprint=regulator.footprint,
         source=regulator.source,

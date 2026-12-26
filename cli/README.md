@@ -76,7 +76,7 @@ partslib capacitor filter '{"dielectric":"X7R","voltage_v":50}'
 partslib part get C-0603-100N-50-X7R-10
 
 # Patch or delete.
-partslib part update C-0603-100N-50-X7R-10 '{"description":"Updated"}'
+partslib part update C-0603-100N-50-X7R-10 '{"notes":"Updated"}'
 partslib part delete C-0603-100N-50-X7R-10
 
 # Check what KiCad will see.

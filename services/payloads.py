@@ -6,24 +6,43 @@ validates each supplied field and reports every problem at once lives here.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from django.core.exceptions import ValidationError
 from django.db.models import Model
 
 from parts.validators.part import clean_non_empty_string, is_integer, is_number
 
-FieldKind = Literal["string", "number", "integer", "boolean", "array"]
+FieldKind = Literal["string", "number", "integer", "boolean", "array", "object"]
 Validator = Callable[[object], None]
 
 
 class Cleaner:
-    """A field cleaner tagged with the JSON type it accepts."""
+    """A field cleaner tagged with the JSON type it accepts.
 
-    def __init__(self, kind: FieldKind, clean: Callable[[object], object]) -> None:
+    ``accepts_text`` marks a numeric cleaner that parses its own value string
+    (``"10k"`` or ``"100n"``), and ``format`` turns a stored number back into
+    the string to show in a form field. An HTML form sends text, so the UI
+    passes the text through untouched for those fields and converts it to a
+    number for the rest.
+    """
+
+    def __init__(
+        self,
+        kind: FieldKind,
+        clean: Callable[[object], object],
+        *,
+        accepts_text: bool = False,
+        format: Callable[[Any], str] | None = None,
+        choices: tuple[str, ...] = (),
+    ) -> None:
         self.kind = kind
+        self.accepts_text = accepts_text
+        self.format = format
+        self.choices = choices
         self._clean = clean
 
     def __call__(self, value: object) -> object:
@@ -170,7 +189,56 @@ def array(clean: Callable[[object], object]) -> Cleaner:
     return Cleaner("array", clean)
 
 
-def parsed(parser: Callable[[object], object], *, example: str) -> Cleaner:
+def choice(*values: str) -> Cleaner:
+    """A string that must be one of ``values``, matched case-insensitively."""
+    allowed = tuple(values)
+    lookup = {value.upper(): value for value in allowed}
+
+    def clean(value: object) -> object:
+        cleaned = clean_non_empty_string(value)
+        match = lookup.get(cleaned.upper())
+        if match is None:
+            raise ValidationError(
+                f"Must be one of {', '.join(allowed)}.", code="invalid_choice"
+            )
+
+        return match
+
+    return Cleaner("string", clean, choices=allowed)
+
+
+def json_object(validator: Validator | None = None) -> Cleaner:
+    """A JSON object, accepted as a mapping or as JSON text from a form."""
+
+    def clean(value: object) -> object:
+        if value is None or value == "":
+            return {}
+
+        parsed: object = value
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                raise ValidationError("Must be valid JSON.", code="invalid") from None
+
+        if not isinstance(parsed, Mapping):
+            raise ValidationError("Must be a JSON object.", code="invalid")
+
+        result = dict(parsed)
+        if validator is not None:
+            validator(result)
+
+        return result
+
+    return Cleaner("object", clean)
+
+
+def parsed(
+    parser: Callable[[object], object],
+    *,
+    example: str,
+    format: Callable[[Any], str] | None = None,
+) -> Cleaner:
     def clean(value: object) -> object:
         try:
             return parser(value)
@@ -180,7 +248,7 @@ def parsed(parser: Callable[[object], object], *, example: str) -> Cleaner:
                 code="invalid",
             ) from None
 
-    return Cleaner("number", clean)
+    return Cleaner("number", clean, accepts_text=True, format=format)
 
 
 def parsed_or_number(
@@ -188,6 +256,7 @@ def parsed_or_number(
     validator: Validator,
     *,
     example: str = "100n",
+    format: Callable[[Any], str] | None = None,
 ) -> Cleaner:
     def clean(value: object) -> object:
         try:
@@ -206,7 +275,7 @@ def parsed_or_number(
         validator(parsed_value)
         return parsed_value
 
-    return Cleaner("number", clean)
+    return Cleaner("number", clean, accepts_text=True, format=format)
 
 
 def clean_payload(

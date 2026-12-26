@@ -1,0 +1,7 @@
+{% extends "parts/base.html" %}
+{% block title %}Not found · kicad-partslib{% endblock %}
+{% block content %}
+<h1>Not found</h1>
+<p>{{ message }}</p>
+<p class="links"><a href="{% url 'ui-index' %}">Back to the catalogue</a></p>
+{% endblock %}

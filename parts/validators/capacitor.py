@@ -109,3 +109,56 @@ def dielectric_validator(value: object) -> None:
             f"(expected one of {', '.join(DIELECTRICS)}).",
             code="unknown_dielectric",
         )
+
+
+#: Ceramic dielectrics, the capacitor types that generalise by parameter.
+CERAMIC_DIELECTRICS = ("C0G", "NP0", "X5R", "X7R", "X8R", "Y5V", "Z5U")
+
+
+def esr_ohm_validator(value: object) -> None:
+    if not is_number(value) or not 0 < value <= 1_000_000:
+        raise ValidationError(
+            "esr_ohm must be greater than 0 and at most 1 MΩ.",
+            code="invalid_esr",
+        )
+
+
+def height_mm_validator(value: object) -> None:
+    if not is_number(value) or not 0 < value <= 1_000:
+        raise ValidationError(
+            "height_mm must be greater than 0 and at most 1000 mm.",
+            code="invalid_height",
+        )
+
+
+def ripple_current_a_validator(value: object) -> None:
+    if not is_number(value) or not 0 < value <= 1_000:
+        raise ValidationError(
+            "ripple_current_a must be greater than 0 and at most 1000 A.",
+            code="invalid_ripple_current",
+        )
+
+
+def endurance_hours_validator(value: object) -> None:
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or not 1 <= value <= 1_000_000
+    ):
+        raise ValidationError(
+            "endurance_hours must be a whole number between 1 and 1000000.",
+            code="invalid_endurance_hours",
+        )
+
+
+def temperature_c_validator(value: object) -> None:
+    if not is_number(value) or not -273.15 <= value <= 1_000:
+        raise ValidationError(
+            "temperature must be at least -273.15 °C and at most 1000 °C.",
+            code="invalid_temperature",
+        )
+
+
+def package_validator(value: object) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("Must be a non-empty string.", code="empty")

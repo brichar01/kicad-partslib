@@ -20,12 +20,19 @@ from django.db import transaction
 from django.db.models import QuerySet
 
 from parts.models import Part
-from parts.validators.part import footprint_validator, schematic_validator
+from parts.validators.part import (
+    RULES,
+    constraints_validator,
+    footprint_validator,
+    schematic_validator,
+)
 from services.payloads import (
     Field,
     Payload,
+    choice,
     clean_payload,
     full_clean,
+    json_object,
     optional_number,
     optional_text,
     reject_unknown,
@@ -37,7 +44,9 @@ PART_FIELDS = (
     Field("mfn", optional_text()),
     Field("mfn_pn", optional_text()),
     Field("datasheet", optional_text()),
-    Field("description", optional_text()),
+    Field("notes", optional_text()),
+    Field("rule", choice(*RULES)),
+    Field("constraints", json_object(constraints_validator)),
     Field("schematic", optional_text(schematic_validator)),
     Field("footprint", optional_text(footprint_validator)),
     Field("source", optional_text()),
@@ -69,6 +78,9 @@ class PartResponse:
     value: float | None
     datasheet: str
     description: str
+    notes: str
+    rule: str
+    constraints: dict[str, object]
     schematic: str
     footprint: str
     source: str
@@ -82,7 +94,10 @@ def part_response(part: Part) -> PartResponse:
         mfn_pn=part.mfn_pn,
         value=part.value,
         datasheet=part.datasheet,
-        description=part.description,
+        description=part.description(),
+        notes=part.notes,
+        rule=part.rule,
+        constraints=part.constraints,
         schematic=part.schematic,
         footprint=part.footprint,
         source=part.source,

@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from parts.descriptions import describe_connector
 from parts.models.part import Part
 from parts.validators.connector import (
     awg_validator,
@@ -171,6 +172,9 @@ class Connector(Part):
 
         if errors:
             raise ValidationError(errors)
+
+    def description(self) -> str:
+        return describe_connector(self)
 
     def __str__(self) -> str:
         return self.pn

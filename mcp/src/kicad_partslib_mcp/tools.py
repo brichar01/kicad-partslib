@@ -68,12 +68,16 @@ async def part_add(kind: ResourceKind, fields: Payload) -> Payload:
     """Create a part in the catalogue.
 
     ``kind="part"`` creates only the shared Part row (pn, mfn, mfn_pn, value,
-    datasheet, description, schematic, footprint, source); ``"resistor"``,
-    ``"capacitor"``, ``"microcontroller"``, ``"regulator"``, ``"inductor"`` and
-    ``"connector"`` create the typed part and its child row. Typed payloads
-    require mfn, mfn_pn, datasheet, description and schematic plus their own
-    fields: resistor value/power_w/tolerance_pc/temperature_coef_ppm, capacitor
-    capacitance_f/voltage_v/tolerance_pc/dielectric/series, microcontroller
+    datasheet, notes, rule, constraints, schematic, footprint, source);
+    ``"resistor"``, ``"capacitor"``, ``"microcontroller"``, ``"regulator"``,
+    ``"inductor"`` and ``"connector"`` create the typed part and its child row.
+    The description is rendered from the properties, not supplied. Typed
+    payloads require mfn, mfn_pn, datasheet and schematic plus their own
+    fields: resistor value/power_w/tolerance_pc/temperature_coef_ppm and
+    optional package/construction, capacitor
+    capacitance_f/voltage_v/tolerance_pc/dielectric/series plus optional
+    package/esr_ohm/height_mm/ripple_current_a/endurance_hours/
+    operating_temperature_min_c/operating_temperature_max_c, microcontroller
     processor/processor_count/speed_mhz/program_memory_kb/ram_kb/uart_count/
     gpio_count/peripherals/oscillator/package, regulator
     topology/input_voltage_min_v/input_voltage_max_v/output_voltage_min_v/

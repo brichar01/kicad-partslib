@@ -21,14 +21,21 @@ from parts.validators.microcontroller import (
     speed_mhz_validator,
     uart_count_validator,
 )
-from parts.validators.part import footprint_validator, schematic_validator
+from parts.validators.part import (
+    RULES,
+    constraints_validator,
+    footprint_validator,
+    schematic_validator,
+)
 from services.payloads import (
     Field,
     Payload,
     array,
+    choice,
     clean_filter,
     clean_payload,
     full_clean,
+    json_object,
     number,
     optional_text,
     text,
@@ -40,7 +47,9 @@ MICROCONTROLLER_FIELDS = (
     Field("mfn", text(), required=True),
     Field("mfn_pn", text(), required=True),
     Field("datasheet", text(), required=True),
-    Field("description", text(), required=True),
+    Field("notes", optional_text()),
+    Field("rule", choice(*RULES)),
+    Field("constraints", json_object(constraints_validator)),
     Field("schematic", text(schematic_validator), required=True),
     Field("footprint", text(footprint_validator), required=True),
     Field("processor", text(), required=True),
@@ -78,6 +87,9 @@ class MicrocontrollerResponse:
     package: str
     datasheet: str
     description: str
+    notes: str
+    rule: str
+    constraints: dict[str, object]
     schematic: str
     footprint: str
     source: str
@@ -101,7 +113,10 @@ def microcontroller_response(
         oscillator=microcontroller.oscillator,
         package=microcontroller.package,
         datasheet=microcontroller.datasheet,
-        description=microcontroller.description,
+        description=microcontroller.description(),
+        notes=microcontroller.notes,
+        rule=microcontroller.rule,
+        constraints=microcontroller.constraints,
         schematic=microcontroller.schematic,
         footprint=microcontroller.footprint,
         source=microcontroller.source,

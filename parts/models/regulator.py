@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from parts.descriptions import describe_regulator
 from parts.models.part import Part
 from parts.validators.regulator import (
     current_a_validator,
@@ -114,6 +115,9 @@ class Regulator(Part):
 
         if errors:
             raise ValidationError(errors)
+
+    def description(self) -> str:
+        return describe_regulator(self)
 
     def __str__(self) -> str:
         return self.pn

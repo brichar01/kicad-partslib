@@ -1,0 +1,53 @@
+{% extends "parts/base.html" %}
+{% block title %}{% if editing %}{{ pn }}{% else %}New {{ kind }}{% endif %} · kicad-partslib{% endblock %}
+{% block content %}
+<p class="crumbs">
+  <a href="{% url 'ui-index' %}">Catalogue</a> /
+  <a href="{% url 'ui-index' %}?type={{ kind }}">{{ kind }}</a> /
+  {% if editing %}{{ pn }}{% else %}new{% endif %}
+</p>
+
+<h1>{% if editing %}Edit {{ pn }}{% else %}New {{ kind }}{% endif %}</h1>
+
+{% if form_errors %}
+<ul class="errors">
+  {% for error in form_errors %}<li>{{ error }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<form method="post" class="part-form">
+  {% csrf_token %}
+  {% for field in fields %}
+  <div class="field{% if field.errors %} invalid{% endif %}">
+    <label for="id_{{ field.name }}">{{ field.label }}{% if field.required %} <span class="required" title="required">*</span>{% endif %}</label>
+    {% if field.kind == "boolean" %}
+    <input type="checkbox" id="id_{{ field.name }}" name="{{ field.name }}"{% if field.value %} checked{% endif %}>
+    {% elif field.choices %}
+    <select id="id_{{ field.name }}" name="{{ field.name }}">
+      {% for choice in field.choices %}<option value="{{ choice }}"{% if choice == field.value %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+    </select>
+    {% elif field.kind == "array" %}
+    <textarea id="id_{{ field.name }}" name="{{ field.name }}" rows="8" placeholder="[]">{{ field.value }}</textarea>
+    {% else %}
+    <input type="text" id="id_{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}"{% if field.kind == "number" or field.kind == "integer" %} inputmode="decimal"{% endif %}>
+    {% endif %}
+    {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+  </div>
+  {% endfor %}
+  <div class="actions">
+    <button type="submit">{% if editing %}Save{% else %}Create{% endif %}</button>
+    <a href="{% url 'ui-index' %}">Cancel</a>
+  </div>
+</form>
+
+{% if editing %}
+<form method="post" action="{% url 'ui-delete' kind=kind pn=pn %}" class="delete" onsubmit="return confirm('Delete this part?')">
+  {% csrf_token %}
+  <button type="submit">Delete part</button>
+</form>
+<p class="links" style="margin-left: 16rem">
+  <a href="{% url 'kicad-part' pn=pn %}">KiCad payload</a> ·
+  <a href="{% url 'ui-index' %}?q={{ pn|urlencode }}">Show in catalogue</a>
+</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "parts/base.html" %}
+{% block title %}Catalogue · kicad-partslib{% endblock %}
+{% block content %}
+<h1>Catalogue</h1>
+
+<nav class="tabs">
+  {% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.active %} class="active"{% endif %}>{{ tab.label }}</a>{% endfor %}
+</nav>
+
+<form class="search" method="get" action="{% url 'ui-index' %}">
+  {% if selected != "all" %}<input type="hidden" name="type" value="{{ selected }}">{% endif %}
+  <input type="search" name="q" value="{{ query }}" placeholder="Part number, manufacturer, description">
+  <button type="submit">Search</button>
+  {% if query %}<a href="{% url 'ui-index' %}{% if selected != 'all' %}?type={{ selected }}{% endif %}">Clear</a>{% endif %}
+</form>
+
+<p class="add">Add: {% for link in add_links %}<a href="{{ link.url }}">{{ link.label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+
+{% if rows %}
+<table>
+  <thead>
+    <tr><th>Part number</th><th>Type</th><th>Manufacturer</th><th>MPN</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a href="{% url 'ui-edit' kind=row.type pn=row.pn %}">{{ row.pn }}</a></td>
+      <td>{{ row.type }}</td>
+      <td>{{ row.mfn }}</td>
+      <td>{{ row.mfn_pn }}</td>
+      <td>{{ row.description }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="count">{{ rows|length }} part{{ rows|length|pluralize }}</p>
+{% else %}
+<p class="empty">No parts{% if query %} matching “{{ query }}”{% endif %}.</p>
+{% endif %}
+
+<p class="links">
+  <a href="{% url 'kicad-categories' %}">KiCad categories</a> ·
+  <a href="{% url 'openapi' %}">OpenAPI</a>
+</p>
+{% endblock %}
