@@ -1,8 +1,17 @@
 from django.test import TestCase
 
 from parts.models import Resistor
-from parts.tests.factories import payload
-from services import kicad_http_service, resistor_service
+from parts.tests.factories import (
+    capacitor_payload,
+    microcontroller_payload,
+    payload,
+)
+from services import (
+    capacitor_service,
+    kicad_http_service,
+    microcontroller_service,
+    resistor_service,
+)
 
 
 class KiCadRootTests(TestCase):
@@ -13,13 +22,14 @@ class KiCadRootTests(TestCase):
 
 
 class KiCadCategoriesTests(TestCase):
-    def test_category_one_is_resistors(self) -> None:
+    def test_categories_are_resistors_capacitors_and_microcontrollers(self) -> None:
         response = self.client.get("/kicad-api/v1/categories.json")
         self.assertEqual(response.status_code, 200)
         categories = response.json()
-        self.assertEqual(len(categories), 1)
-        self.assertEqual(categories[0]["id"], "1")
+        self.assertEqual([category["id"] for category in categories], ["1", "2", "3"])
         self.assertEqual(categories[0]["name"], "Resistors")
+        self.assertEqual(categories[1]["name"], "Capacitors (X7R)")
+        self.assertEqual(categories[2]["name"], "Microcontrollers")
 
 
 class KiCadCategoryPartsTests(TestCase):
@@ -55,7 +65,7 @@ class KiCadCategoryPartsTests(TestCase):
         self.assertTrue(all(part["symbolIdStr"] for part in parts))
 
     def test_unknown_category_is_not_found(self) -> None:
-        response = self.client.get("/kicad-api/v1/parts/category/2.json")
+        response = self.client.get("/kicad-api/v1/parts/category/99.json")
         self.assertEqual(response.status_code, 404)
 
 
@@ -112,3 +122,88 @@ class KiCadServiceTests(TestCase):
         assert isinstance(fields, dict)
         self.assertNotIn("source", fields)
         self.assertIn("mfn_pn", fields)
+
+
+class KiCadCapacitorCategoryTests(TestCase):
+    def setUp(self) -> None:
+        capacitor_service.create_capacitor(capacitor_payload())
+        capacitor_service.create_capacitor(
+            capacitor_payload(
+                pn="C-0805-4U7-25-X7R-10",
+                mfn_pn="C0805C475K3RACTU",
+                capacitance_f="4.7u",
+                voltage_v=25.0,
+                description="4.7uF 25V X7R 0805 ceramic capacitor",
+            )
+        )
+        capacitor_service.create_capacitor(
+            capacitor_payload(
+                pn="C-0603-10N-50-C0G-5",
+                dielectric="C0G",
+                tolerance_pc=5.0,
+            )
+        )
+
+    def test_lists_only_x7r_capacitors(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/category/2.json")
+        self.assertEqual(response.status_code, 200)
+        parts = response.json()
+        self.assertEqual(
+            [part["id"] for part in parts],
+            ["C-0603-100N-50-X7R-10", "C-0805-4U7-25-X7R-10"],
+        )
+
+    def test_capacitor_fields(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/2.json").json()
+        fields = parts[0]["fields"]
+
+        self.assertEqual(fields["value"], {"value": "100n"})
+        self.assertEqual(fields["reference"], {"value": "C"})
+        self.assertEqual(fields["capacitor_type"], {"value": "X7R", "visible": "False"})
+        self.assertEqual(fields["voltage_v"], {"value": "50.0", "visible": "False"})
+        self.assertEqual(parts[0]["footprint_filters"], [])
+
+    def test_part_detail_lookup(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/C-0805-4U7-25-X7R-10.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["fields"]["value"], {"value": "4.7u"})
+
+
+class KiCadMicrocontrollerCategoryTests(TestCase):
+    def setUp(self) -> None:
+        microcontroller_service.create_microcontroller(microcontroller_payload())
+
+    def test_lists_microcontrollers(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/category/3.json")
+        self.assertEqual(response.status_code, 200)
+        parts = response.json()
+        self.assertEqual([part["id"] for part in parts], ["U-LPC55S69-100-LQFP"])
+
+    def test_microcontroller_fields(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/3.json").json()
+        fields = parts[0]["fields"]
+
+        self.assertEqual(fields["value"], {"value": "LPC55S69JBD100K"})
+        self.assertEqual(fields["reference"], {"value": "U"})
+        self.assertEqual(
+            fields["processor"], {"value": "ARM Cortex-M33", "visible": "False"}
+        )
+        self.assertEqual(fields["package"], {"value": "LQFP-100", "visible": "False"})
+        self.assertEqual(
+            fields["peripherals"],
+            {
+                "value": "1x ADC (16-bit), 1x DAC (10-bit), 8x UART, 9x SPI, 8x I2C",
+                "visible": "False",
+            },
+        )
+
+    def test_part_detail_lookup(self) -> None:
+        response = self.client.get("/kicad-api/v1/parts/U-LPC55S69-100-LQFP.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["fields"]["reference"], {"value": "U"})
+
+    def test_every_value_is_a_string(self) -> None:
+        parts = self.client.get("/kicad-api/v1/parts/category/3.json").json()
+        for field in parts[0]["fields"].values():
+            for value in field.values():
+                self.assertIsInstance(value, str)

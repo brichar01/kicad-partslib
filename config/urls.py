@@ -26,6 +26,30 @@ urlpatterns = [
     path("resistor/list", views.resistor_list, name="resistor-list"),
     path("resistor/filter", views.resistor_filter, name="resistor-filter"),
     path("resistor/<str:pn>", views.resistor_detail, name="resistor-detail"),
+    path("capacitor/add", views.capacitor_add, name="capacitor-add"),
+    path("capacitor/list", views.capacitor_list, name="capacitor-list"),
+    path("capacitor/filter", views.capacitor_filter, name="capacitor-filter"),
+    path("capacitor/<str:pn>", views.capacitor_detail, name="capacitor-detail"),
+    path("microcontroller/add", views.microcontroller_add, name="microcontroller-add"),
+    path(
+        "microcontroller/list",
+        views.microcontroller_list,
+        name="microcontroller-list",
+    ),
+    path(
+        "microcontroller/filter",
+        views.microcontroller_filter,
+        name="microcontroller-filter",
+    ),
+    path(
+        "microcontroller/<str:pn>",
+        views.microcontroller_detail,
+        name="microcontroller-detail",
+    ),
+    path("part/add", views.part_add, name="part-add"),
+    path("part/list", views.part_list, name="part-list"),
+    path("part/filter", views.part_filter, name="part-filter"),
+    path("part/<str:pn>", views.part_detail, name="part-detail"),
     # KiCad HTTP symbol library ("database library") endpoints.
     path("kicad-api/v1/", kicad_views.api_root, name="kicad-api-root"),
     path(
